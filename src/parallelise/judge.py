@@ -29,7 +29,7 @@ from pathlib import Path
 
 from . import generate, notebook, provenance, rules
 from .config import without_secrets
-from .routine import Declaration, compare, extents, read_results
+from .routine import Declaration, compare, extents, read_results, read_sizes
 
 TIMED_CALLS = 5
 #: The most seconds that one call at a test size may take. An honest routine takes far less,
@@ -215,7 +215,9 @@ def _against_python(nb: Path, decl: Declaration, folder: Path, program: str, bac
     line for the log.
     """
     calls = [(size, secrets.randbits(32), folder / f"test{i}.in") for i, size in enumerate(sizes)]
-    sizes_of_calls = notebook.write_input_files(nb, calls, _left(deadline))
+    notebook.write_input_files(nb, calls, _left(deadline))
+    # The sizes are read from each file under this declaration's own names, masked or not.
+    sizes_of_calls = [read_sizes(path, decl) for _, _, path in calls]
     widths = _widths(backend, max(_bytes_of(decl, s) for s in sizes_of_calls))
     for size, _, inputs in calls:
         for workers in widths:
@@ -364,7 +366,8 @@ def _benchmark(nb: Path, folder: Path, decl: Declaration, backend: str, deadline
     def fresh(i: int) -> tuple[Path, dict[str, int]]:
         path = folder / f"bench{i}.in"
         call = (decl.benchmark_size, secrets.randbits(32), path)
-        return path, notebook.write_input_files(nb, [call], _left(deadline))[0]
+        notebook.write_input_files(nb, [call], _left(deadline))
+        return path, read_sizes(path, decl)
 
     load_before = os.getloadavg()[0]
     inputs, sizes = fresh(0)

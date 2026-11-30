@@ -76,10 +76,10 @@ def declaration(notebook: Path, timeout_s: float = DEFAULT_TIMEOUT_S) -> Declara
 
 def write_input_files(
     notebook: Path, calls: list[tuple[int, int, Path]], timeout_s: float = DEFAULT_TIMEOUT_S
-) -> list[dict[str, int]]:
-    """Build the inputs of each (size, seed, file) and write them; return each call's sizes."""
+) -> None:
+    """Build the inputs of each (size, seed, file) and write them."""
     request = {"task": "inputs", "calls": [[size, seed, str(path)] for size, seed, path in calls]}
-    return list(_ask(notebook, request, timeout_s))
+    _ask(notebook, request, timeout_s)
 
 
 def write_answer_files(
@@ -213,10 +213,9 @@ def _serve(notebook: Path, request: dict[str, Any]) -> Any:
             _check_results(decl, sizes_of(decl, inputs), as_results(decl, function(**inputs)))
         return {"routine": static, "name": function.__name__}
     if task == "inputs":
-        return [
+        for size, seed, path in request["calls"]:
             write_inputs(Path(path), decl, make_inputs(int(size), np.random.default_rng(seed)))
-            for size, seed, path in request["calls"]
-        ]
+        return None
     if task == "answers":
         for inputs_path, results_path in request["pairs"]:
             results = as_results(decl, function(**read_inputs(Path(inputs_path), decl)))

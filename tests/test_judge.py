@@ -6,6 +6,7 @@ timings that mean little; the speed-up and the scaling are only required to be m
 """
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -43,6 +44,22 @@ def test_the_known_good_routine_is_correct_and_its_speed_is_measured(decl, tmp_p
     verdict = verdict_for(decl, tmp_path, KNOWN_GOOD.read_text())
     assert verdict.correct and verdict.stage == "none", verdict.log
     assert verdict.speedup is not None and verdict.speedup > 0
+
+
+def test_a_masked_declaration_is_judged_under_its_own_names(tmp_path):
+    # A masked run's check judges the routine under the masked names, such as v3 for a size.
+    problem = Path(__file__).parent.parent / "problems" / "scan"
+    scan = notebook.declaration(problem / "scan.ipynb")
+    names = {scan.name: "problem_a"} | {old: f"v{i}" for i, old in enumerate(
+        [*(a.name for a in scan.arguments), *(r.name for r in scan.results), *scan.sizes], 1)}
+    shown = scan.renamed(names)
+    routine, serial = tmp_path / "problem_a.c", tmp_path / "serial.c"
+    for source, dest in ((FIXTURES / "known_good" / "scan" / "openmp.c", routine),
+                         (problem / "serial.c", serial)):
+        dest.write_text(re.sub(r"\bscan\b", "problem_a", source.read_text()))
+    verdict = judge.judge(problem / "scan.ipynb", shown, routine, serial, "openmp", timeout_s=600,
+                          name="problem_a")
+    assert verdict.correct, verdict.log
 
 
 def test_a_missing_routine_is_judged_to_have_no_files(decl, tmp_path):
