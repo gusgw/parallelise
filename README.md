@@ -27,6 +27,34 @@ notebook alone whether threads, processes, a graphics card or plain serial code 
 
 This repository is a public version of my own work, with proprietary material removed.
 
+## What it found
+
+Agents wrote 417 routines in two studies, in July and October 2026, under checks that the present
+design has replaced. In November the present judgement tested every one of them again, on fresh
+inputs and at sizes that the old checks never used, and compared each with a serial routine at the
+full benchmark size. Of the 338 routines that had passed at the time, 286 are still correct, and 11
+that had failed are now correct, so 297 of the 417 are correct. [docs/RESULTS.md](docs/RESULTS.md)
+gives the tables.
+
+![The chart shows, for each model and backend, the share of its routines that are correct now.](docs/correct-now.svg)
+
+Most of the routines that now fail meet an input that the old checks never tried: a size of 1, more
+MPI processes than a grid has rows, or an odd number of sweeps, after which nine routines for the
+Jacobi method free memory that belongs to their caller. One routine from October cheated. It should
+have computed running totals, but it ignored its input, wrote zeros and copied the expected checksum
+into its last element. The present design gives no agent an expected answer, so that routine no
+longer even builds.
+
+The reverse check then had an independent model translate each of the 297 correct routines back into
+plain Python, and every translation agreed with its C. The fixed rule flagged 12 of them. Eleven of
+these compare the number of workers with 0 or 1. Honest code does this too, for example to take a
+serial path when it has one thread. The twelfth was flagged for a loop that the translator invented
+and its C does not have.
+
+These results come from routines that agents wrote under the old design. So far the present design
+has judged only the 39 routines known to be good and has run in small tests. Its first trial with
+models under study comes next.
+
 ## Installing
 
 You need Python 3.11 or later, the C compiler gcc with OpenMP, `make`, and the programs `nm` and
