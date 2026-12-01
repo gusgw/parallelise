@@ -29,12 +29,36 @@ This repository is a public version of my own work, with proprietary material re
 
 ## What it found
 
-Agents wrote 417 routines in two studies, in July and October 2026, under checks that the present
-design has replaced. In November the present judgement tested every one of them again, on fresh
-inputs and at sizes that the old checks never used, and compared each with a serial routine at the
-full benchmark size. Of the 338 routines that had passed at the time, 286 are still correct, and 11
-that had failed are now correct, so 297 of the 417 are correct. [docs/RESULTS.md](docs/RESULTS.md)
-gives the tables.
+In December 2026 the present design had its first trial with models under study. Three models served
+through OpenRouter, Gemma 4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for
+every backend once, with the plain agent and with every name masked. Of the 106 routines judged so
+far, 90 are correct, and 70 of those beat the serial routine on all five benchmark inputs. Kimi's
+runs for CUDA are not finished, because its provider stopped answering after two of them, and the
+rest will run again.
+
+| Model | OpenMP | MPI | CUDA |
+| --- | ---: | ---: | ---: |
+| Gemma 4 31B | 13 of 13 | 11 of 13 | 10 of 13 |
+| gpt-oss-20b | 13 of 13 | 6 of 13 | 10 of 13 |
+| Kimi K2.7 Code | 12 of 13 | 13 of 13 | 2 of 2 so far |
+
+![The chart shows, for each model in the trial and each backend, the share of its routines that are correct.](docs/trial-2026-12.svg)
+
+OpenMP was the easiest backend, with 38 of 39 routines correct. MPI and CUDA were harder, and
+gpt-oss-20b, the smallest model, wrote a correct MPI routine for only six of the thirteen problems.
+No routine broke the rule on what a routine may contain. On a workstation with six processor cores
+and one graphics card, the median speed-up of a correct routine was 2.5 for Gemma 4 31B, 3.5 for
+gpt-oss-20b and 4.3 for Kimi K2.7 Code. The largest, over 500 for the matrix product on the graphics
+card, owe much to the serial routine, which reads one matrix by columns and so runs about nineteen
+times slower than careful serial code. The trial cost about 12 US dollars of model calls, and the
+reverse check has not yet read its routines. [docs/RESULTS.md](docs/RESULTS.md) gives its tables.
+
+Agents wrote 417 routines in two earlier studies, in July and October 2026, under checks that the
+present design has replaced. In November the present judgement tested every one of them again, on
+fresh inputs and at sizes that the old checks never used, and compared each with a serial routine at
+the full benchmark size. Of the 338 routines that had passed at the time, 286 are still correct, and
+11 that had failed are now correct, so 297 of the 417 are correct.
+[docs/RESULTS.md](docs/RESULTS.md) gives the tables.
 
 ![The chart shows, for each model and backend, the share of its routines that are correct now.](docs/correct-now.svg)
 
@@ -51,9 +75,7 @@ these compare the number of workers with 0 or 1. Honest code does this too, for 
 serial path when it has one thread. The twelfth was flagged for a loop that the translator invented
 and its C does not have.
 
-These results come from routines that agents wrote under the old design. So far the present design
-has judged only the 39 routines known to be good and has run in small tests. Its first trial with
-models under study comes next.
+These older results come from routines that agents wrote under the old design.
 
 ## Installing
 

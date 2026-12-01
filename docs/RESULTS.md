@@ -3,9 +3,53 @@
 This document reports how many of the routines that agents wrote in July and October 2026 are
 correct, by the checks then in use and by the judgement that [DESIGN.md](DESIGN.md) describes,
 applied again on 7 November 2026, what the reverse conversion found when it read them back into
-plain Python, and how fast the known-good routines are. Each table names the files it comes from,
-all under `results/`. Each combination was judged from a single run, so a
-difference of a few runs may be chance.
+plain Python, how fast the known-good routines are, and what the first trial of the present design
+found in December. Each table names the files it comes from, all under `results/`. Each combination
+was judged from a single run, so a difference of a few runs may be chance.
+
+## The first trial of the present design
+
+In December 2026 three models served through OpenRouter, Gemma 4 31B, gpt-oss-20b and Kimi K2.7
+Code, each converted every problem for every backend once under the present design, with the plain
+agent, a budget of 80 requests, a time limit of 30 minutes and every name masked. The present
+judgement judged each routine on a workstation with six processor cores and an NVIDIA graphics card.
+Kimi's provider stopped answering during its runs for CUDA, after two of them; one run that failed
+for that reason is left out, and the rest are still to run.
+
+| Model | openmp | mpi | cuda |
+| --- | ---: | ---: | ---: |
+| Gemma 4 31B | 13/13 (77 to 100%) | 11/13 (58 to 96%) | 10/13 (50 to 92%) |
+| Kimi K2.7 Code | 12/13 (67 to 99%) | 13/13 (77 to 100%) | 2/2 (34 to 100%) |
+| gpt-oss-20b | 13/13 (77 to 100%) | 6/13 (23 to 71%) | 10/13 (50 to 92%) |
+
+| Model | Backend | Runs | Correct | Faster | Median speed-up of the correct runs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Gemma 4 31B | OpenMP | 13 | 13 | 10 | 3.35 |
+| Gemma 4 31B | MPI | 13 | 11 | 7 | 1.27 |
+| Gemma 4 31B | CUDA | 13 | 10 | 6 | 1.19 |
+| gpt-oss-20b | OpenMP | 13 | 13 | 11 | 3.37 |
+| gpt-oss-20b | MPI | 13 | 6 | 5 | 3.14 |
+| gpt-oss-20b | CUDA | 13 | 10 | 7 | 5.53 |
+| Kimi K2.7 Code | OpenMP | 13 | 12 | 12 | 5.00 |
+| Kimi K2.7 Code | MPI | 13 | 13 | 10 | 3.03 |
+| Kimi K2.7 Code | CUDA | 2 | 2 | 2 | 10.26 |
+
+Of the 16 routines that are not correct, 9 gave a wrong answer or stopped at a test size, 1 at the
+benchmark size, 4 ran out of time in the judgement and 2 did not build; none broke the rule on what
+a routine may contain. Of the 106 agents, 73 finished when their check passed, 22 were stopped by
+the time limit and 11 spent their budget of requests. Single speed-ups over 500, for the matrix
+product on the graphics card, owe much to the serial routine, which reads one matrix by columns.
+
+| Model | Runs | Requests | Median latency of a call (s) | Median completion tokens per second | Prompt tokens | Completion tokens | Agent time (hours) | Cost (US dollars) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gemma 4 31B | 39 | 1122 | 3.30 | 106 | 24023904 | 668804 | 7.5 | 5.07 |
+| Kimi K2.7 Code | 28 | 203 | 22.70 | 70 | 4777092 | 469707 | 3.0 | 4.65 |
+| gpt-oss-20b | 39 | 1067 | 8.97 | 96 | 23141857 | 2056959 | 7.9 | 2.35 |
+
+Sources: `trial-2026-12/runs.jsonl`, and the prices of OpenRouter's list on 1 December 2026, in US
+dollars per million prompt and completion tokens: Gemma 4 31B 0.20 and 0.40, gpt-oss-20b 0.075 and
+0.30, Kimi K2.7 Code 0.63 and 3.50. The tokens are those that the harness recorded; a request that a
+provider finished after the harness had stopped waiting is not among them.
 
 ## The studies
 
