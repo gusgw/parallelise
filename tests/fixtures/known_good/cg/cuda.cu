@@ -3,11 +3,12 @@
 
 #include "cgsolve.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). The vectors
- * x, r, p and q live on the device for the whole solve; the host drives the iterations
- * and holds only the scalars. A 2D-grid kernel applies the 5-point operator, grid-stride
- * kernels do the vector updates, and the dot products reduce per block in shared memory;
- * the block partials come back to the host and are summed there (simple and correct). */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The vectors
+ * x, r, p and q stay on the graphics card for the whole solution, and the host runs the steps and
+ * holds only the single numbers. One function on the card applies the five-point operator, with a
+ * thread for each grid point. Others update the vectors: the threads stride through an array
+ * together, and each takes the elements that fall to it. Each block of threads adds up its share
+ * of a dot product in the memory that its threads share, and the host adds the blocks' sums. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \
@@ -19,8 +20,8 @@
         }                                                                       \
     } while (0)
 
-#define BLOCK 256     /* threads per block for the 1D kernels (power of two) */
-#define NBLOCKS 128   /* fixed block count for the grid-stride dot kernels */
+#define BLOCK 256     /* the threads in a block, for one dimension; a power of two */
+#define NBLOCKS 128   /* the number of blocks that a dot product uses */
 
 __global__ static void apply_a_kernel(const double *p, double *q, long m)
 {
@@ -37,7 +38,7 @@ __global__ static void apply_a_kernel(const double *p, double *q, long m)
     q[idx] = s;
 }
 
-/* x += alpha p and r -= alpha q in one pass over the vectors. */
+/* This does x += alpha p and r -= alpha q in one pass over the vectors. */
 __global__ static void update_xr_kernel(double *x, double *r, const double *p,
                                         const double *q, double alpha, long n)
 {
@@ -55,8 +56,8 @@ __global__ static void update_p_kernel(double *p, const double *r, double beta, 
         p[k] = r[k] + beta * p[k];
 }
 
-/* Each block reduces its grid-stride slice of a.b in shared memory and writes one
- * partial sum; the host sums the NBLOCKS partials. */
+/* Each block adds up its share of the dot product of a and b in the memory that its threads
+ * share, and writes one sum. The host adds the NBLOCKS sums. */
 __global__ static void dot_kernel(const double *a, const double *b, double *partials,
                                   long n)
 {
@@ -76,8 +77,8 @@ __global__ static void dot_kernel(const double *a, const double *b, double *part
         partials[blockIdx.x] = sh[0];
 }
 
-/* Launch the dot kernel and finish the reduction on the host. The device-to-host copy
- * of the partials also synchronises with the kernels launched so far. */
+/* This starts the dot product on the card and finishes the sum on the host. Copying the blocks'
+ * sums to the host also waits for every function started so far. */
 static double device_dot(const double *da, const double *db, double *dpartials,
                          double *hpartials, long n)
 {
@@ -104,7 +105,8 @@ extern "C" void cgsolve(double *x, const double *b, long m, int iters)
     CUDA_CHECK(cudaMalloc(&dq, bytes));
     CUDA_CHECK(cudaMalloc(&dpartials, sizeof(double) * NBLOCKS));
 
-    /* x = 0 (all-zero bytes is the double 0.0); r = b; p = b */
+    /* Here x is set to 0, since bytes that are all zero make the double 0.0, and r and p are set
+     * to b. */
     CUDA_CHECK(cudaMemset(dx, 0, bytes));
     CUDA_CHECK(cudaMemcpy(dr, b, bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(dp, dr, bytes, cudaMemcpyDeviceToDevice));

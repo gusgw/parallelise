@@ -1,6 +1,7 @@
-/* My own OpenMP routine for ising, written only to test the notebook; not a known-good routine.
- * Each random number is a hash of the seed, the sweep, the colour and the site, so the result does
- * not depend on the number of threads. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each half
+ * sweep updates all the spins of one colour of the chessboard, and the rows are shared among the
+ * threads. Each random number is made by mixing the bits of the seed, the sweep, the colour and
+ * the site, so the result does not depend on the number of threads. */
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>

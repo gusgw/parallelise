@@ -2,11 +2,12 @@
 
 #include "histogram.h"
 
-/* Reference solution (used only to validate the harness -- NOT shown to the agents).
- * Block decomposition of the value indices: each rank bins its block [lo, hi) into its
- * own counts array, then MPI_Allreduce sums the per-rank counts element-wise so every
- * rank ends with the full histogram. Counts are exact integers, so the combination
- * order cannot change the result. Collective; assumes MPI already initialised. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The values
+ * are divided into one block for each process. Each process counts its block, from lo up to but
+ * not including hi, into an array of counts of its own, and MPI_Allreduce then adds the
+ * processes' counts bin by bin, so that every process ends with the whole histogram. The counts
+ * are whole numbers, so the order in which they are added cannot change the result. Every process
+ * must call the routine together, and the caller must have started MPI. */
 void histogram(const double *x, long n, long *counts, int nbins)
 {
     int rank = 0, size = 1;

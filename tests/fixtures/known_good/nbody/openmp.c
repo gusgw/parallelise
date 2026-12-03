@@ -2,13 +2,13 @@
 
 #include "nbody_accel.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Each body's
- * accelerations depend only on the read-only positions, so the outer loop over i
- * parallelises directly. The inner loop keeps the notebook's j order so the rounding
- * matches the oracle. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each body's
+ * acceleration depends only on the positions, which are only read, so the outer loop over i is
+ * shared among the threads as it stands. The inner loop keeps the notebook's order of j, so that
+ * the rounding matches the notebook's function. */
 void nbody_accel(const double *px, const double *py, double *ax, double *ay, long n)
 {
-    const double eps2 = 0.0025;   /* softening 0.05 squared */
+    const double eps2 = 0.0025;   /* the softening, 0.05 squared */
     #pragma omp parallel for
     for (long i = 0; i < n; i++) {
         const double xi = px[i];

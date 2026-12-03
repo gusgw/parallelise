@@ -3,9 +3,9 @@
 
 #include "compact.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). The array is cut into
- * one chunk for each thread. Each thread counts the elements of its chunk that exceed the
- * threshold; the host turns the counts into the place where each chunk's indices begin; and
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The array is
+ * cut into one chunk for each thread. Each thread counts the elements of its chunk that exceed
+ * the threshold; the host turns the counts into the place where each chunk's indices begin; and
  * each thread then writes its chunk's indices there, in order. */
 
 #define CUDA_CHECK(call)                                                        \

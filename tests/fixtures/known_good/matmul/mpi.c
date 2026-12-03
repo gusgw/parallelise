@@ -3,9 +3,10 @@
 
 #include "matmul.h"
 
-/* Reference solution (used only to validate the harness -- NOT shown to the agents).
- * Row-block decomposition: each rank computes rows [lo, hi) of C, then MPI_Allgatherv
- * assembles the full C on every rank. Collective; assumes MPI already initialised. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The rows are
+ * divided into one block for each process. Each process computes the rows of C from lo up to but
+ * not including hi, and MPI_Allgatherv then puts the whole of C together on every process. Every
+ * process must call the routine together, and the caller must have started MPI. */
 void matmul(const double *A, const double *B, double *C, long n)
 {
     int rank = 0, size = 1;
@@ -28,7 +29,7 @@ void matmul(const double *A, const double *B, double *C, long n)
         counts[r] = (int)((rhi - rlo) * n);
         displs[r] = (int)(rlo * n);
     }
-    /* each rank's block is already at displs[rank] in C -> gather in place */
+    /* Each process's block already lies at its place in C, so the gather is done in place. */
     MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_DATATYPE_NULL,
                    C, counts, displs, MPI_DOUBLE, MPI_COMM_WORLD);
     free(counts);

@@ -3,9 +3,10 @@
 
 #include "nbody_accel.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). One thread per
- * body i in a grid-stride loop (no shared-memory tiling; the direct sum is enough here);
- * the host wrapper owns the device buffers and the copies. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The threads
+ * stride through the bodies together, and each computes the accelerations of the bodies that fall
+ * to it by summing the pulls directly, which is enough here. The function that the host calls
+ * owns the arrays on the graphics card and the copies to and from it. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \
@@ -20,7 +21,7 @@
 __global__ static void nbody_kernel(const double *px, const double *py,
                                     double *ax, double *ay, long n)
 {
-    const double eps2 = 0.0025;   /* softening 0.05 squared */
+    const double eps2 = 0.0025;   /* the softening, 0.05 squared */
     const long stride = (long)gridDim.x * blockDim.x;
     for (long i = (long)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += stride) {
         const double xi = px[i];
@@ -56,7 +57,7 @@ extern "C" void nbody_accel(const double *px, const double *py,
     const int block = 256;
     long grid = (n + block - 1) / block;
     if (grid < 1) grid = 1;
-    if (grid > 4096) grid = 4096;   /* the grid-stride loop covers the rest */
+    if (grid > 4096) grid = 4096;   /* the threads' stride covers the rest */
     nbody_kernel<<<(unsigned)grid, block>>>(dpx, dpy, dax, day, n);
     CUDA_CHECK(cudaGetLastError());
     CUDA_CHECK(cudaDeviceSynchronize());

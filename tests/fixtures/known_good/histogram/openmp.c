@@ -2,11 +2,11 @@
 
 #include "histogram.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Each thread
- * bins its share of the values into a PRIVATE local histogram -- no shared writes in
- * the hot loop, so there is nothing to race on -- and then merges its local histogram
- * into the shared counts inside a critical section. The merge is nbins additions per
- * thread, so the serialisation cost is negligible. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each thread
+ * counts its share of the values into a histogram of its own, so that no two threads write to the
+ * same count in the main loop and no increment can be lost. Each thread then adds its histogram
+ * to the shared counts inside a critical section, which one thread enters at a time. That costs
+ * nbins additions for each thread, which is very little. */
 void histogram(const double *x, long n, long *counts, int nbins)
 {
     for (int b = 0; b < nbins; b++) counts[b] = 0;

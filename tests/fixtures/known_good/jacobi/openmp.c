@@ -3,14 +3,15 @@
 
 #include "jacobi.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Double-buffer
- * the grid; each sweep parallelises over the interior rows (independent given the
- * previous grid); pointer-swap between sweeps and copy back if the final grid landed in
- * the scratch buffer. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The grid has
+ * a second copy, and the two take turns as the old grid and the new. Each sweep shares the
+ * interior rows among the threads, since each new row depends only on the previous grid. The two
+ * pointers change places after each sweep, and the result is copied back if the last sweep left
+ * it in the second copy. */
 void jacobi(double *u, long n, int iters)
 {
     double *scratch = malloc(sizeof(double) * n * n);
-    memcpy(scratch, u, sizeof(double) * (size_t)n * n);  /* fixed boundaries */
+    memcpy(scratch, u, sizeof(double) * (size_t)n * n);  /* this gives the copy the fixed edges */
 
     double *cur = u, *next = scratch;
     for (int it = 0; it < iters; it++) {

@@ -4,11 +4,12 @@
 
 #include "jacobi.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Full grid is
- * replicated on every rank; rank owns rows [lo, hi). Each sweep: compute the new values
- * for the owned rows from the previous grid, copy them back into u, then exchange only
- * the two boundary rows with the up/down neighbours (MPI_Sendrecv). A single final
- * MPI_Allgatherv assembles the whole grid on every rank. Collective; MPI already init'd. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Every
+ * process holds the whole grid, and owns the rows from lo up to but not including hi. In each
+ * sweep a process computes the new values of its own rows from the previous grid and copies them
+ * back into u. It then exchanges only its first and last rows with the processes above and below
+ * it, with MPI_Sendrecv. At the end one MPI_Allgatherv puts the whole grid together on every
+ * process. Every process must call the routine together, and the caller must have started MPI. */
 void jacobi(double *u, long n, int iters)
 {
     int rank = 0, size = 1;
@@ -33,14 +34,15 @@ void jacobi(double *u, long n, int iters)
         for (long i = lo; i < hi; i++)
             for (long j = 0; j < n; j++)
                 unew[i * n + j] = (i == 0 || i == n - 1 || j == 0 || j == n - 1)
-                    ? u[i * n + j]      /* fixed boundary */
+                    ? u[i * n + j]      /* an edge keeps its value */
                     : 0.25 * (u[(i - 1) * n + j] + u[(i + 1) * n + j]
                               + u[i * n + j - 1] + u[i * n + j + 1]);
         memcpy(&u[lo * n], &unew[lo * n], sizeof(double) * (size_t)(hi - lo) * n);
 
-        /* exchange the freshly computed boundary rows with the neighbours (single tag:
-         * messages are disambiguated by source rank). Edge halos use a valid dummy
-         * pointer since the PROC_NULL send/recv is a no-op. */
+        /* The rows just computed at the two ends of this process's block are exchanged with its
+         * neighbours. One tag is enough, because the sender's number tells the messages apart. At
+         * the edge of the grid the neighbour is MPI_PROC_NULL, for which sending and receiving do
+         * nothing, so any valid pointer serves there. */
         if (hi > lo) {
             double *top_halo = (lo > 0) ? &u[(lo - 1) * n] : u;
             double *bot_halo = (hi < n) ? &u[hi * n] : u;

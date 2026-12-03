@@ -3,13 +3,13 @@
 
 #include "cgsolve.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Full-size
- * vectors are allocated on every rank but each rank only ever computes on its own rows
- * [lo, hi). Before each application of A the two boundary rows of p are exchanged with
- * the up/down neighbours (MPI_Sendrecv with MPI_PROC_NULL at the edges), the two dot
- * products combine local partials with MPI_Allreduce so every rank gets identical alpha
- * and beta, and a single final MPI_Allgatherv assembles the whole solution on every
- * rank. Collective; MPI already initialised by the caller. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Every
+ * process holds vectors of full size, but computes only on its own rows, from lo up to but not
+ * including hi. Before each application of A, a process exchanges the first and last of its rows
+ * of p with the processes above and below it. The two dot products add the processes' sums with
+ * MPI_Allreduce, so every process gets the same alpha and beta. At the end one MPI_Allgatherv
+ * puts the whole solution together on every process. Every process must call the routine
+ * together, and the caller must have started MPI. */
 void cgsolve(double *x, const double *b, long m, int iters)
 {
     int rank = 0, size = 1;
@@ -44,10 +44,11 @@ void cgsolve(double *x, const double *b, long m, int iters)
     MPI_Allreduce(&local, &rr, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
 
     for (int it = 0; it < iters; it++) {
-        /* refresh the halo rows of p before applying A: send this rank's first owned
-         * row up and its last owned row down (single tag: messages are disambiguated
-         * by source rank). Edge halos use a valid dummy pointer since the PROC_NULL
-         * send/recv is a no-op. */
+        /* Before A is applied, the rows of p that this process borrows from its neighbours are
+         * brought up to date: it sends its first row up and its last row down. One tag is enough,
+         * because the sender's number tells the messages apart. At the edge of the grid the
+         * neighbour is MPI_PROC_NULL, for which sending and receiving do nothing, so any valid
+         * pointer serves there. */
         if (hi > lo) {
             double *top_halo = (lo > 0) ? &p[(lo - 1) * m] : p;
             double *bot_halo = (hi < m) ? &p[hi * m] : p;
@@ -59,7 +60,7 @@ void cgsolve(double *x, const double *b, long m, int iters)
                          MPI_COMM_WORLD, MPI_STATUS_IGNORE);
         }
 
-        /* q = A p on the owned rows; neighbours off the grid edge are zero */
+        /* q = A p on this process's rows; a neighbour beyond the grid's edge counts as zero. */
         double pq_local = 0.0;
         for (long i = lo; i < hi; i++)
             for (long j = 0; j < m; j++) {
@@ -98,7 +99,7 @@ void cgsolve(double *x, const double *b, long m, int iters)
         counts[rk] = (int)((rh - rl) * m);
         displs[rk] = (int)(rl * m);
     }
-    /* each rank's block is already at displs[rank] in x -> gather in place */
+    /* Each process's block already lies at its place in x, so the gather is done in place. */
     MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_DATATYPE_NULL,
                    x, counts, displs, MPI_DOUBLE, MPI_COMM_WORLD);
     free(counts);

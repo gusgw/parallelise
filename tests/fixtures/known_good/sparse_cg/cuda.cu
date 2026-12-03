@@ -3,10 +3,10 @@
 
 #include "sparse_cg.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). The matrix and the
- * vectors stay on the graphics card. One thread for each row multiplies the matrix by the
- * search direction; the dot products are summed in blocks on the card and the block sums
- * added on the host, which decides when to stop. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The matrix
+ * and the vectors stay on the graphics card. One thread for each row multiplies the matrix by the
+ * search direction. The dot products are summed in blocks on the card, and the host adds the
+ * blocks' sums and decides when to stop. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \

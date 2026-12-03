@@ -5,10 +5,10 @@
 
 #include "ising.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). Every process runs its
- * own chain on the whole lattice, from the same start but with random numbers of its own, and
- * takes its share of the measuring sweeps. The mean over all the chains agrees with the
- * notebook's function within statistical error. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Every
+ * process runs its own chain on the whole lattice, from the same start but with random numbers of
+ * its own, and takes its share of the measuring sweeps. The mean over all the chains agrees with
+ * the notebook's function within statistical error. */
 
 static double uniform(uint64_t *state)
 {

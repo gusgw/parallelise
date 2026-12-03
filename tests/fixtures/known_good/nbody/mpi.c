@@ -4,18 +4,19 @@
 
 #include "nbody_accel.h"
 
-/* Reference solution (used only to validate the harness -- NOT shown to the agents).
- * Block decomposition of the bodies: each rank computes the accelerations for its
- * bodies [lo, hi) (the positions are read-only and every rank already holds them all,
- * so no halo exchange is needed), then MPI_Allgatherv assembles the full ax and ay on
- * every rank. Collective; assumes MPI already initialised. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The bodies
+ * are divided into one block for each process. Each process computes the accelerations of its own
+ * bodies, from lo up to but not including hi. The positions are only read, and every process
+ * already holds them all, so nothing need be exchanged first. MPI_Allgatherv then puts the whole
+ * of ax and ay together on every process. Every process must call the routine together, and the
+ * caller must have started MPI. */
 void nbody_accel(const double *px, const double *py, double *ax, double *ay, long n)
 {
     int rank = 0, size = 1;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
-    const double eps2 = 0.0025;   /* softening 0.05 squared */
+    const double eps2 = 0.0025;   /* the softening, 0.05 squared */
     const long lo = n * rank / size;
     const long hi = n * (rank + 1) / size;
     for (long i = lo; i < hi; i++) {
@@ -43,7 +44,8 @@ void nbody_accel(const double *px, const double *py, double *ax, double *ay, lon
         counts[r] = (int)(rhi - rlo);
         displs[r] = (int)rlo;
     }
-    /* each rank's block is already at displs[rank] in ax and ay -> gather in place */
+    /* Each process's block already lies at its place in ax and ay, so the gather is done in
+     * place. */
     MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_DATATYPE_NULL,
                    ax, counts, displs, MPI_DOUBLE, MPI_COMM_WORLD);
     MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_DATATYPE_NULL,

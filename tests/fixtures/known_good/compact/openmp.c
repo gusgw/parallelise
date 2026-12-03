@@ -1,4 +1,7 @@
-/* My own OpenMP routine for compact, written only to test the notebook; not a known-good routine. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The array is
+ * cut into one block for each thread. Each thread counts the elements of its block that exceed
+ * the threshold. One thread then turns the counts into the place where each block's indices
+ * begin, and each thread writes its block's indices there, in order. */
 #include <omp.h>
 #include <stdlib.h>
 

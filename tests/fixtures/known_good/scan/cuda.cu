@@ -3,9 +3,10 @@
 
 #include "scan.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). The array is cut into
- * one chunk for each thread. Each thread sums its chunk; the host turns the chunk sums into
- * the running total entering each chunk; and each thread then scans its chunk from there. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The array is
+ * cut into one chunk for each thread. Each thread sums its chunk; the host turns the chunks' sums
+ * into the running total that enters each chunk; and each thread then computes the running totals
+ * of its chunk from there. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \

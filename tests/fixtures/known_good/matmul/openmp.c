@@ -1,8 +1,8 @@
 #include "matmul.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Each row of C
- * is independent, so the outer loop parallelises directly. The k-then-j inner order
- * keeps the B accesses sequential in memory. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each row of
+ * C is independent of the others, so the outer loop is shared among the threads as it stands. The
+ * inner loops run over k and then j, which reads B in the order in which it lies in memory. */
 void matmul(const double *A, const double *B, double *C, long n)
 {
     #pragma omp parallel for

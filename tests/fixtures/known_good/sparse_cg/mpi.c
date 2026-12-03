@@ -3,10 +3,10 @@
 
 #include "sparse_cg.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). Each process owns a
- * block of rows: it multiplies them by the search direction, which every process holds in
- * full, and the dot products are summed over all the processes. Process 0 gathers the
- * solution at the end. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each process
+ * owns a block of rows: it multiplies them by the search direction, which every process holds in
+ * full, and the dot products are summed over all the processes. Process 0 gathers the solution at
+ * the end. */
 void sparse_cg(const int *indptr, const int *indices, const double *data, const double *b,
                double rtol, long max_iter, double *x, long np1, long nnz, long n)
 {

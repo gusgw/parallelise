@@ -3,9 +3,10 @@
 
 #include "integrate.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents).
- * Grid-stride loop + shared-memory block reduction; per-block partials are summed on
- * the host (the block count is small). */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The threads
+ * on the graphics card stride through the subintervals together, and each sums those that fall to
+ * it. Each block of threads adds up its threads' sums in the memory that they share, and the host
+ * adds the blocks' sums, of which there are few. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \

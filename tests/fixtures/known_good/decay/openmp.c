@@ -6,26 +6,26 @@
 #define DECAY_B (-1.0)
 #define DECAY_NEG (-1.0e9)
 
-/* Reference solution (validates the harness -- NOT shown to the agents).
+/* This is a known-good routine: it tests the harness and is never shown to an agent.
  *
- * The recurrence out[i] = max(A + out[i-1], B + out[i-2], w[i]) carries the pair of
- * most-recent scores s = (out[i-1], out[i-2]). Step i turns s into (out[i], out[i-1]) by
+ * The recurrence out[i] = max(A + out[i-1], B + out[i-2], w[i]) carries the pair of most recent
+ * scores, s = (out[i-1], out[i-2]). Step i turns s into (out[i], out[i-1]) by
  *     out[i]   = max(A + s0, B + s1, w[i])
  *     out[i-1] = s0.
- * This is an affine map in maximum-and-addition arithmetic: s' = M (x) s (+) c, where the
- * matrix product (M (x) s)_k = max_j (M[k][j] + s[j]) uses maximum in place of the sum and
- * addition in place of the product, and (+) combines by elementwise maximum. For step i,
+ * This is an affine map in maximum-and-addition arithmetic: s' = M (x) s (+) c. The matrix
+ * product (M (x) s)_k = max_j (M[k][j] + s[j]) uses maximum in place of the sum and addition in
+ * place of the product, and (+) takes the larger of each pair of elements. For step i,
  *     M = [[A,   B  ],      c = (w[i],
  *          [0,   NEG]]           NEG ).
  * Two such maps compose into one of the same form (apply g, then f):
- *     (f o g).M = f.M (x) g.M,   (f o g).c = (f.M (x) g.c) (+) f.c,
- * and this composition is associative, so the classic two-pass block scan works with the
- * map as the block summary. It is not the ordinary additive scan: the product here uses
+ *     (f o g).M = f.M (x) g.M,   (f o g).c = (f.M (x) g.c) (+) f.c.
+ * This composition is associative, so the usual scan in two passes over blocks works, with the
+ * map as the summary of a block. This is not an ordinary running total: the product here uses
  * maximum and addition, not addition and multiplication. */
 
 typedef struct { double M[2][2]; double c[2]; } Map;
 
-/* s' = M (x) s (+) c  -- apply the affine map to a state. */
+/* This applies the affine map to a state: s' = M (x) s (+) c. */
 static inline void apply_map(const Map *f, const double *s, double *out)
 {
     double r0 = f->M[0][0] + s[0];
@@ -40,7 +40,7 @@ static inline void apply_map(const Map *f, const double *s, double *out)
     out[1] = r1;
 }
 
-/* h = f o g  (do g first, then f), same affine form. */
+/* This makes h the map that applies g first and then f; it has the same affine form. */
 static inline Map compose(const Map *f, const Map *g)
 {
     Map h;
@@ -59,7 +59,7 @@ static inline Map compose(const Map *f, const Map *g)
     return h;
 }
 
-/* The affine map for one step with stimulus wi. */
+/* This is the affine map for one step with the stimulus wi. */
 static inline Map step_map(double wi)
 {
     Map f = {{{DECAY_A, DECAY_B}, {0.0, DECAY_NEG}}, {wi, DECAY_NEG}};
@@ -70,8 +70,8 @@ void decay(const double *w, double *out, long n)
 {
     if (n <= 0)
         return;
-    Map *block = NULL;      /* one composed map per thread */
-    double *enter = NULL;   /* the (out[i-1], out[i-2]) pair entering each thread's block */
+    Map *block = NULL;      /* one composed map for each thread */
+    double *enter = NULL;   /* the pair (out[i-1], out[i-2]) that enters each thread's block */
     #pragma omp parallel
     {
         const int nt = omp_get_num_threads();
@@ -81,13 +81,15 @@ void decay(const double *w, double *out, long n)
             block = malloc(sizeof(Map) * (size_t)nt);
             enter = malloc(sizeof(double) * 2 * (size_t)nt);
         }
-        /* the single's implicit barrier makes block and enter visible to every thread */
+        /* The barrier at the end of the single block makes block and enter visible to every
+         * thread. */
 
         const long lo = n * tid / nt;
         const long hi = n * (tid + 1) / nt;
 
-        /* pass 1: fold this thread's block into one affine map */
-        Map acc = {{{0.0, DECAY_NEG}, {DECAY_NEG, 0.0}}, {DECAY_NEG, DECAY_NEG}}; /* identity */
+        /* In the first pass each thread folds its block into one affine map, starting from the
+         * identity. */
+        Map acc = {{{0.0, DECAY_NEG}, {DECAY_NEG, 0.0}}, {DECAY_NEG, DECAY_NEG}};
         for (long i = lo; i < hi; i++) {
             Map f = step_map(w[i]);
             acc = compose(&f, &acc);
@@ -95,10 +97,11 @@ void decay(const double *w, double *out, long n)
         block[tid] = acc;
         #pragma omp barrier
 
-        /* apply the thread maps in order to the initial state to get each block's entry */
+        /* The threads' maps are applied in order to the starting state, which gives the state
+         * that enters each block. */
         #pragma omp single
         {
-            double s[2] = {DECAY_NEG, DECAY_NEG};   /* out[-1], out[-2] */
+            double s[2] = {DECAY_NEG, DECAY_NEG};   /* these stand for out[-1] and out[-2] */
             for (int t = 0; t < nt; t++) {
                 enter[2 * t] = s[0];
                 enter[2 * t + 1] = s[1];
@@ -108,11 +111,13 @@ void decay(const double *w, double *out, long n)
                 s[1] = ns[1];
             }
         }
-        /* the single's implicit barrier orders the entry states before pass 2 */
+        /* The barrier at the end of the single block puts the entering states in place before the
+         * second pass. */
 
-        /* pass 2: run the plain recurrence over this block from its entry state */
-        double s0 = enter[2 * tid];       /* out[lo-1] */
-        double s1 = enter[2 * tid + 1];   /* out[lo-2] */
+        /* In the second pass each thread runs the plain recurrence over its block from the state
+         * that enters it, which is out[lo-1] and out[lo-2]. */
+        double s0 = enter[2 * tid];
+        double s1 = enter[2 * tid + 1];
         for (long i = lo; i < hi; i++) {
             double x = DECAY_A + s0;
             double xb = DECAY_B + s1;

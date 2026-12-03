@@ -6,20 +6,20 @@
 #define DECAY_B (-1.0)
 #define DECAY_NEG (-1.0e9)
 
-/* Reference solution (validates the harness -- NOT shown to the agents).
+/* This is a known-good routine: it tests the harness and is never shown to an agent.
  *
- * The recurrence out[i] = max(A + out[i-1], B + out[i-2], w[i]) carries the pair of
- * most-recent scores. In maximum-and-addition arithmetic one step is the affine map
+ * The recurrence out[i] = max(A + out[i-1], B + out[i-2], w[i]) carries the pair of most recent
+ * scores. In maximum-and-addition arithmetic one step is the affine map
  *     s' = M (x) s (+) c,   (M (x) s)_k = max_j (M[k][j] + s[j]),   with
  *     M = [[A, B], [0, NEG]],   c = (w[i], NEG),
- * and two maps compose into one of the same form. So each rank folds its own block into
- * one such map, the ranks exchange their maps (there are only `size` of them), and each
- * rank composes the maps of all lower ranks -- applied to the initial pair (NEG, NEG) --
- * to get the pair entering its block. It then runs the plain recurrence over its block.
- * Process 0 then gathers the blocks. This is not the ordinary additive scan:
- * the product here uses maximum and addition, not addition and multiplication. */
+ * and two such maps compose into one of the same form. Each process therefore folds its own block
+ * into one map, and the processes exchange their maps, of which there is one for each process.
+ * Each process composes the maps of all the processes below it and applies the result to the
+ * starting pair (NEG, NEG), which gives the pair that enters its block. It then runs the plain
+ * recurrence over its block, and process 0 gathers the blocks. This is not an ordinary running
+ * total: the product here uses maximum and addition, not addition and multiplication. */
 
-typedef struct { double M[2][2]; double c[2]; } Map;   /* 6 contiguous doubles */
+typedef struct { double M[2][2]; double c[2]; } Map;   /* six doubles side by side */
 
 static inline void apply_map(const Map *f, const double *s, double *out)
 {
@@ -33,7 +33,7 @@ static inline void apply_map(const Map *f, const double *s, double *out)
     out[1] = r1;
 }
 
-/* h = f o g (do g first, then f). */
+/* This makes h the map that applies g first and then f. */
 static inline Map compose(const Map *f, const Map *g)
 {
     Map h;
@@ -61,20 +61,21 @@ void decay(const double *w, double *out, long n)
     const long lo = n * rank / size;
     const long hi = n * (rank + 1) / size;
 
-    /* fold this rank's block into one affine map (identity if the block is empty) */
+    /* This process's block is folded into one affine map, which is the identity if the block is
+     * empty. */
     Map acc = {{{0.0, DECAY_NEG}, {DECAY_NEG, 0.0}}, {DECAY_NEG, DECAY_NEG}};
     for (long i = lo; i < hi; i++) {
         Map f = {{{DECAY_A, DECAY_B}, {0.0, DECAY_NEG}}, {w[i], DECAY_NEG}};
         acc = compose(&f, &acc);
     }
 
-    /* exchange the per-rank maps (6 doubles each) so every rank has all of them */
+    /* The processes exchange their maps, six doubles each, so that every process has them all. */
     Map *all = malloc(sizeof(Map) * (size_t)size);
     MPI_Allgather(&acc, 6, MPI_DOUBLE, all, 6, MPI_DOUBLE, MPI_COMM_WORLD);
 
-    /* compose the maps of all lower ranks, applied to the initial pair, to get the pair
-     * entering this rank's block */
-    double s[2] = {DECAY_NEG, DECAY_NEG};   /* out[-1], out[-2] */
+    /* The maps of all the processes below this one are composed and applied to the starting pair,
+     * which gives the pair that enters this process's block. */
+    double s[2] = {DECAY_NEG, DECAY_NEG};   /* these stand for out[-1] and out[-2] */
     for (int t = 0; t < rank; t++) {
         double ns[2];
         apply_map(&all[t], s, ns);
@@ -83,7 +84,7 @@ void decay(const double *w, double *out, long n)
     }
     free(all);
 
-    /* run the plain recurrence over this rank's block from its entry pair */
+    /* The plain recurrence runs over this process's block from the pair that enters it. */
     double s0 = s[0], s1 = s[1];
     for (long i = lo; i < hi; i++) {
         double x = DECAY_A + s0, xb = DECAY_B + s1;

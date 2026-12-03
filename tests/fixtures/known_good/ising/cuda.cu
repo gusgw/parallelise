@@ -4,9 +4,9 @@
 
 #include "ising.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). Each half sweep
- * updates all the spins of one colour of the chessboard at once, one thread for each spin,
- * with random numbers made by mixing the bits of the seed, the sweep, the colour and the
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each half
+ * sweep updates all the spins of one colour of the chessboard at once, with one thread for each
+ * spin. The random numbers are made by mixing the bits of the seed, the sweep, the colour and the
  * spin's place. The result agrees with the notebook's function within statistical error. */
 
 #define CUDA_CHECK(call)                                                        \

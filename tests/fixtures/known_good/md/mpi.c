@@ -5,10 +5,10 @@
 
 #include "md.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). Every process holds
- * every position and velocity and moves them all in the same way, but computes the forces on
- * its own block of particles only. The forces are shared after each step, and process 0 sums
- * the energy and the virial. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Every
+ * process holds every position and velocity and moves them all in the same way, but computes the
+ * forces on its own block of particles only. The forces are shared after each step, and process 0
+ * sums the energy and the virial. */
 
 static void forces_on(const double *x, double *f, long lo, long hi, long n, double box,
                       double cutoff, double *sums)

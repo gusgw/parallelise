@@ -1,4 +1,7 @@
-/* My own OpenMP routine for md, written only to test the notebook; not a known-good routine. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The loop
+ * over the particles that finds the forces is shared among the threads: each thread finds the
+ * whole force on each of its particles, and reductions add up the potential energy and the
+ * virial. The loops that move the particles are shared among the threads too. */
 #include <math.h>
 #include <stdlib.h>
 

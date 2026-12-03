@@ -1,4 +1,7 @@
-/* My own OpenMP routine for sparse_cg, written only to test the notebook; not a known-good routine. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each loop
+ * over the rows is shared among the threads: the product of the matrix with the search direction,
+ * the updates of the vectors, and the dot products, which use OpenMP reductions. The steps
+ * themselves run one after another. */
 #include <stdlib.h>
 
 #include "sparse_cg.h"

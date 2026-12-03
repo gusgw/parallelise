@@ -2,10 +2,10 @@
 
 #include "integrate.h"
 
-/* Midpoint-rule estimate of the integral of 4/(1+x^2) over [a, b] with n
- * subintervals, distributed across MPI ranks: each rank sums a contiguous block
- * of the subintervals and the partial sums are combined with MPI_Allreduce, so
- * every rank returns the same total. The caller must have called MPI_Init. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. It estimates
+ * the integral of 4/(1+x^2) over [a, b] by the midpoint rule with n subintervals. Each process
+ * sums one block of the subintervals, and MPI_Allreduce adds the processes' sums, so every
+ * process returns the same total. The caller must have started MPI. */
 double integrate(double a, double b, long n)
 {
     int rank = 0, size = 1;
@@ -14,7 +14,8 @@ double integrate(double a, double b, long n)
 
     const double h = (b - a) / (double)n;
 
-    /* block decomposition of [0, n) across the ranks (no gaps, no overlap) */
+    /* The subintervals from 0 to n are divided among the processes in blocks that neither overlap
+     * nor leave a gap. */
     const long lo = n * (long)rank / size;
     const long hi = n * (long)(rank + 1) / size;
 

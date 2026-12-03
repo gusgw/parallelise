@@ -2,11 +2,11 @@
 #include <stdlib.h>
 #include "scan.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Block-scan
- * decomposition: each rank scans its contiguous block [lo, hi) of in locally, an
- * gather of the block totals from every rank gives each rank its starting offset (the
- * sum of the totals of all lower ranks, so 0 on rank 0), and the offset is added to the
- * block. Process 0 then gathers the blocks. Collective; assumes MPI already initialised. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each process
+ * computes the running totals of its own block of the input, from lo up to but not including hi.
+ * The processes then gather every block's total, and each adds to its block the totals of all the
+ * processes below it, which come to 0 on process 0. Process 0 then gathers the blocks. Every
+ * process must call the routine together, and the caller must have started MPI. */
 void scan(const double *in, double *out, long n)
 {
     int rank = 0, size = 1;
@@ -16,15 +16,16 @@ void scan(const double *in, double *out, long n)
     const long lo = n * rank / size;
     const long hi = n * (rank + 1) / size;
 
-    /* local inclusive scan of the owned block; total is the block's sum */
+    /* The running totals of this process's block are computed here; total is the block's sum. */
     double total = 0.0;
     for (long i = lo; i < hi; i++) {
         total += in[i];
         out[i] = total;
     }
 
-    /* gather every rank's block total, then sum the totals of the lower ranks to get
-     * this rank's starting offset. Only one double per rank is exchanged. */
+    /* Every process's total is gathered, and the totals of the processes below this one are added
+     * up to give the amount at which this block starts. Only one double for each process is
+     * exchanged. */
     double *totals = malloc((size_t)size * sizeof *totals);
     if (totals == NULL) MPI_Abort(MPI_COMM_WORLD, 1);
     MPI_Allgather(&total, 1, MPI_DOUBLE, totals, 1, MPI_DOUBLE, MPI_COMM_WORLD);

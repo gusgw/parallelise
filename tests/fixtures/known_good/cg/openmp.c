@@ -2,11 +2,11 @@
 
 #include "cgsolve.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Each vector
- * operation of every CG iteration parallelises over the grid; the two dot products use
- * OpenMP reductions. The updates of x and r fuse into one loop with the dot of the new
- * residual (fusing only reorders the sums, which the oracle's tolerance allows). The
- * iterations themselves are sequential because each depends on the previous one. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each vector
+ * operation of every step is shared among the threads, and the two dot products use OpenMP
+ * reductions. The updates of x and r are joined in one loop with the dot product of the new
+ * residual. Joining them only changes the order of the sums, which the tolerance allows. The
+ * steps themselves run one after another, because each depends on the one before. */
 void cgsolve(double *x, const double *b, long m, int iters)
 {
     const long n = m * m;
@@ -24,7 +24,7 @@ void cgsolve(double *x, const double *b, long m, int iters)
     }
 
     for (int it = 0; it < iters; it++) {
-        /* q = A p for the 5-point operator; neighbours off the edge are zero */
+        /* q = A p for the five-point operator; a neighbour beyond the edge counts as zero. */
         double pq = 0.0;
         #pragma omp parallel for reduction(+:pq)
         for (long i = 0; i < m; i++)

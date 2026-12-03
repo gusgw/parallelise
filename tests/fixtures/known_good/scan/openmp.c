@@ -3,11 +3,12 @@
 
 #include "scan.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). The classic
- * two-pass block scan: each thread owns one contiguous block. Pass 1 sums each block;
- * a serial exclusive scan of the block sums (cheap: one value per thread) gives each
- * block's starting offset; pass 2 scans each block from its offset. One parallel
- * region; the barrier separates the passes. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. It is the
+ * usual scan in two passes, in which each thread owns one block of the array. The first pass sums
+ * each block. One thread then turns the blocks' sums into the amount at which each block starts,
+ * which is cheap, since there is one sum for each thread. The second pass computes the running
+ * totals of each block from that amount. There is one parallel region, and a barrier separates
+ * the passes. */
 void scan(const double *in, double *out, long n)
 {
     if (n <= 0)
@@ -19,18 +20,18 @@ void scan(const double *in, double *out, long n)
         const int tid = omp_get_thread_num();
         #pragma omp single
         block_sums = malloc(sizeof(double) * (size_t)nt);
-        /* the single's implicit barrier makes block_sums visible to every thread */
+        /* The barrier at the end of the single block makes block_sums visible to every thread. */
 
         const long lo = n * tid / nt;
         const long hi = n * (tid + 1) / nt;
 
-        /* pass 1: each thread sums its own block */
+        /* In the first pass each thread sums its own block. */
         double s = 0.0;
         for (long i = lo; i < hi; i++) s += in[i];
         block_sums[tid] = s;
         #pragma omp barrier
 
-        /* serial exclusive scan of the block sums -> each block's starting offset */
+        /* One thread turns the blocks' sums into the amount at which each block starts. */
         #pragma omp single
         {
             double run = 0.0;
@@ -40,9 +41,11 @@ void scan(const double *in, double *out, long n)
                 run += b;
             }
         }
-        /* the single's implicit barrier orders the offsets before pass 2 */
+        /* The barrier at the end of the single block puts the starting amounts in place before
+         * the second pass. */
 
-        /* pass 2: each thread scans its own block, starting from its offset */
+        /* In the second pass each thread computes the running totals of its own block from its
+         * starting amount. */
         double run = block_sums[tid];
         for (long i = lo; i < hi; i++) {
             run += in[i];

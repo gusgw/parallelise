@@ -3,8 +3,8 @@
 
 #include "compact.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). Each process selects
- * the indices in its own block, in order, and process 0 gathers the selections one block
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Each process
+ * selects the indices in its own block, in order, and process 0 gathers the selections one block
  * after another, so the indices stay in increasing order. */
 void compact(const double *x, double threshold, long *indices, long *indices_count, long n)
 {

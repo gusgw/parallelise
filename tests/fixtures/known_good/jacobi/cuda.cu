@@ -3,9 +3,10 @@
 
 #include "jacobi.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). Two device
- * buffers alternate; one 2D-grid kernel per sweep updates the interior; boundaries are
- * present in both buffers from the initial copies and are never written. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. Two arrays
+ * on the graphics card take turns as the old grid and the new. In each sweep one function on the
+ * card updates the interior, with a thread for each grid point. The edges are in both arrays from
+ * the first copies, and are never written. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \
@@ -34,7 +35,8 @@ extern "C" void jacobi(double *u, long n, int iters)
     CUDA_CHECK(cudaMalloc(&da, bytes));
     CUDA_CHECK(cudaMalloc(&db, bytes));
     CUDA_CHECK(cudaMemcpy(da, u, bytes, cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(db, u, bytes, cudaMemcpyHostToDevice)); /* boundaries */
+    /* This second copy gives the other array the fixed edges. */
+    CUDA_CHECK(cudaMemcpy(db, u, bytes, cudaMemcpyHostToDevice));
 
     dim3 block(16, 16);
     dim3 grid((unsigned)((n + 15) / 16), (unsigned)((n + 15) / 16));

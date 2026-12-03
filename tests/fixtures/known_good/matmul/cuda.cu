@@ -3,8 +3,10 @@
 
 #include "matmul.h"
 
-/* Reference solution (validates the harness -- NOT shown to the agents). One thread per
- * entry of C in a 2D grid; the host wrapper owns the device buffers and the copies. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. One thread
+ * computes each entry of C, and the threads are laid out in two dimensions, like the matrix. The
+ * function that the host calls owns the arrays on the graphics card and the copies to and from
+ * it. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \

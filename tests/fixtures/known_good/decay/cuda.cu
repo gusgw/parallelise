@@ -6,11 +6,11 @@
 #define DECAY_B (-1.0)
 #define DECAY_NEG (-1.0e9)
 
-/* Known-good routine (validates the harness; never shown to an agent). One step of the
- * recurrence is an affine map in maximum-and-addition arithmetic, and two such maps compose
- * into one (see the MPI routine). The array is cut into one chunk for each thread: each
+/* This is a known-good routine: it tests the harness and is never shown to an agent. One step of
+ * the recurrence is an affine map in maximum-and-addition arithmetic, and two such maps compose
+ * into one, as the MPI routine explains. The array is cut into one chunk for each thread. Each
  * thread folds its chunk into one map, the host applies the maps in turn to find the pair of
- * scores entering each chunk, and each thread then runs the plain recurrence over its chunk.
+ * scores that enters each chunk, and each thread then runs the plain recurrence over its chunk.
  * The numbers are whole, so the result is exact. */
 
 #define CUDA_CHECK(call)                                                        \
@@ -36,7 +36,7 @@ __host__ __device__ static void apply_map(const Map &f, const double *s, double 
     }
 }
 
-/* h = f o g (do g first, then f). */
+/* This makes h the map that applies g first and then f. */
 __device__ static Map compose(const Map &f, const Map &g)
 {
     Map h;

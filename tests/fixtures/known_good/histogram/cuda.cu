@@ -3,9 +3,9 @@
 
 #include "histogram.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). The threads stride
- * through the values together, and each adds one to its value's bin with an atomic addition
- * in the graphics card's memory. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The threads
+ * stride through the values together, and each adds one to its value's bin with an atomic
+ * addition in the graphics card's memory. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \

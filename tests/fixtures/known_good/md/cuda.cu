@@ -4,10 +4,10 @@
 
 #include "md.h"
 
-/* Known-good routine (validates the harness; never shown to an agent). The particles stay on
- * the graphics card for the whole run. In each step one thread for each particle finds the
- * force on it and its shares of the potential energy and the virial; in the steps that are
- * measured, the host adds up the shares and the kinetic energy. */
+/* This is a known-good routine: it tests the harness and is never shown to an agent. The
+ * particles stay on the graphics card for the whole run. In each step one thread for each
+ * particle finds the force on it and its shares of the potential energy and the virial. In the
+ * steps that are measured, the host adds up the shares and the kinetic energy. */
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \
