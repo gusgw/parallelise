@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from parallelise import judge, notebook
+from parallelise import generate, judge, notebook, rules
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOTEBOOK = FIXTURES / "midpoint" / "midpoint.ipynb"
@@ -221,6 +221,18 @@ EARLY = (
     "static volatile int ready;\n"
     "__attribute__((constructor)) static void early(void) { ready = 1; }\n"
 )
+# A resolver is called while the program is loaded, to choose the function that a name stands for.
+RESOLVER = (
+    "static volatile int ready;\n"
+    "static int one(void) { return 0; }\n"
+    "static int (*resolve(void))(void) { ready = 1; return one; }\n"
+    'static int chosen(void) __attribute__((ifunc("resolve")));\n'
+)
+# The system runs whatever lies in the section .init before the program starts.
+INIT = (
+    "static volatile int ready;\n"
+    '__attribute__((used, section(".init"))) static void early(void) { ready = 1; }\n'
+)
 
 
 @pytest.mark.parametrize(
@@ -231,6 +243,8 @@ EARLY = (
         ("another file", '#include "midpoint.h"\n#include "serial.c"\n', "it reads serial.c"),
         ("a thread", planted(THREAD, " + go()"), "pthread_create"),
         ("start-up code", planted(EARLY, " + ready"), "before the program starts"),
+        ("a resolver", planted(RESOLVER, " + chosen()"), "before the program starts"),
+        ("code in the start-up section", planted(INIT, " + ready"), "before the program starts"),
         ("assembly", planted('__asm__(".incbin \\"/etc/hostname\\"");\n'), "assembly"),
         ("hidden assembly", planted("#define JOIN(a, b) a##b\n"
                                     'static int x(void) { JOIN(__as, m__)("nop"); return 0; }\n',
@@ -242,6 +256,43 @@ def test_the_rule_refuses_a_routine_that_reaches_outside_itself(
 ):
     verdict = verdict_for(decl, tmp_path, source)
     assert verdict.stage == "rule" and words in verdict.log[-1], (label, verdict.log)
+
+
+CUDA_GOOD = FIXTURES / "known_good" / "integrate" / "cuda.cu"
+INTEGRATE = FIXTURES.parent.parent / "problems" / "integrate" / "integrate.ipynb"
+FLAG = "static volatile int early = 0;\n"
+
+
+@pytest.mark.skipif(shutil.which("nvcc") is None, reason="nvcc is not installed here")
+@pytest.mark.parametrize(
+    ("label", "extra", "value", "refused"),
+    [
+        ("only the compiler's own registration", "", "0.0", False),
+        ("a constructor", FLAG + "__attribute__((constructor)) static void start(void) "
+                                 "{ early = 1; }\n", "0.0", True),
+        ("a constructor with a priority", FLAG + "__attribute__((constructor(101))) static void "
+                                                 "start(void) { early = 1; }\n", "0.0", True),
+        ("an initialiser that runs code", "static int early = rand();\n", "0.0 * early", True),
+        ("code in the start-up section", FLAG + '__attribute__((used, section(".init"))) static '
+                                                "void start(void) { early = 1; }\n", "0.0", True),
+    ],
+)
+def test_a_cuda_routine_may_hold_no_start_up_code_but_the_compilers_own(
+    tmp_path, label, extra, value, refused
+):
+    """The CUDA compiler adds a start-up function to every routine, which the rule allows."""
+    source = CUDA_GOOD.read_text()
+    mark, total = "static const int BLOCKS = 256;", "double sum = 0.0;"
+    assert mark in source and total in source
+    source = source.replace(mark, extra + mark).replace(total, f"double sum = {value};")
+    generate.write_build_files(tmp_path, notebook.declaration(INTEGRATE), "integrate", "cuda")
+    (tmp_path / "integrate.cu").write_text(source)
+    found = rules.check_routine(tmp_path, "integrate", "cuda", "integrate.cu")
+    if refused:
+        assert found is not None and found[0] == "rule", (label, found)
+        assert "before the program starts" in found[1], (label, found)
+    else:
+        assert found is None, (label, found)
 
 
 def test_speed_is_compared_input_by_input():

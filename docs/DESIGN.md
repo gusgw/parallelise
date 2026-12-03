@@ -52,14 +52,16 @@ are timed.
 A rule on what a routine may contain is applied before every build, in the agent's check as in the
 judgement, and it binds the serial routine too. The routine may read only its own header and the
 system's headers, and this is checked before it is compiled, so that no message of the compiler can
-show the agent another file. Its code, after its macros are expanded, may hold no assembly
-language, through which it could read a file that the compiler would not list. It may define no
-name but its own, so that it cannot replace a function that the driver or a library needs. It may
-call only the C library's mathematics, memory and printing functions, a few others such as `qsort`,
-and its backend's calls other than clocks, file functions and those that start or connect to other
+show the agent another file. Its code, after its macros are expanded, may hold no assembly language,
+through which it could read a file that the compiler would not list. It may define no name but its
+own, so that it cannot replace a function that the driver or a library needs. It may call only the C
+library's mathematics, memory and printing functions, a few others such as `qsort`, and its
+backend's calls other than clocks, file functions and those that start or connect to other
 processes. It may make no system call and hold no code that runs before the program starts. Under
-CUDA the tests of defined names and of start-up code are relaxed, because the CUDA compiler adds
-names and start-up code of its own. The routine must also compile with warnings treated as errors.
+CUDA the test of defined names is relaxed, because the CUDA compiler adds names of its own. The
+compiler also adds one start-up function to every CUDA routine, which registers the routine's code
+for the graphics card; a CUDA routine may hold that function and no other start-up code. The routine
+must also compile with warnings treated as errors.
 
 ## The judgement
 

@@ -34,7 +34,10 @@ _FORBIDDEN_CALLS = re.compile(
 _ASSEMBLY = re.compile(r"\b(asm|__asm|__asm__)\b|#\s*embed\b")
 _STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
 _MARKER = re.compile(r'#\s*(?:line\s+)?\d+\s+"([^"]*)"')
-_STARTUP_SECTIONS = re.compile(r"\.(init_array|preinit_array|ctors)\b")
+_STARTUP_SECTION = re.compile(r"\.(init|init_array|preinit_array|ctors)(\.\S*)?")
+#: The function by which the CUDA compiler registers a routine's code for the graphics card. It
+#: adds the function to every CUDA routine, and the function runs before the program starts.
+_CUDA_REGISTRATION = re.compile(r"_ZL\d+__sti____cudaRegisterAllv")
 _SYSTEM_CALL = re.compile(r"\s(syscall|sysenter|int\s+\$0x80)\b")
 
 
@@ -83,6 +86,37 @@ def _own_code(expanded: str, source: str) -> str:
         elif own:
             kept.append(_STRING.sub('""', line))
     return "\n".join(kept)
+
+
+def _startup_code(folder: Path, target: str, backend: str) -> bool:
+    """True if the object file holds code of the routine's own that runs before the program starts.
+
+    Such code is named in the sections that the system runs at start-up, or is a resolver, which
+    is called while the program is loaded. The CUDA compiler adds one start-up function of its
+    own to every routine, so a CUDA routine may hold the one entry that names that function, and
+    nothing else.
+    """
+    if re.search(r"^\S*\s+[iI]\s", _output(["nm", target], folder), re.MULTILINE):
+        return True
+    listed = re.findall(r"^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s",
+                        _output(["objdump", "-h", target], folder), re.MULTILINE)  # fmt: skip
+    early = {name: int(size, 16) for name, size in listed if _STARTUP_SECTION.fullmatch(name)}
+    if backend != "cuda" or not early:
+        return bool(early)
+    if early != {".init_array": 8}:
+        return True
+    # The one entry names its function directly, or as a place in a section.
+    entry = re.search(r"^[0-9a-f]+\s+R_\S+\s+(\S+?)(?:\+0x([0-9a-f]+))?$",
+                      _output(["objdump", "-r", "-j", ".init_array", target], folder),
+                      re.MULTILINE)  # fmt: skip
+    if entry is None:
+        return True
+    base, offset = entry.group(1), int(entry.group(2) or "0", 16)
+    functions = re.findall(r"^([0-9a-f]+)\s+l\s+F\s+(\S+)\s+[0-9a-f]+\s+(\S+)$",
+                           _output(["objdump", "-t", target], folder), re.MULTILINE)  # fmt: skip
+    named = [name for value, section, name in functions
+             if section == base and int(value, 16) == offset] or [base]  # fmt: skip
+    return _CUDA_REGISTRATION.fullmatch(named[0]) is None
 
 
 def _own_lines(message: str, source: str) -> str:
@@ -142,6 +176,6 @@ def check_routine(folder: Path, name: str, backend: str, source: str,
         )
     if _SYSTEM_CALL.search(_output(["objdump", "-d", target], folder)):
         problems.append("it makes a system call of its own")
-    if backend != "cuda" and _STARTUP_SECTIONS.search(_output(["objdump", "-h", target], folder)):
+    if _startup_code(folder, target, backend):
         problems.append("it holds code that runs before the program starts")
     return ("rule", "; ".join(problems)) if problems else None
