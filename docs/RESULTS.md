@@ -1,26 +1,37 @@
 # Results
 
-This document reports how many of the routines that agents wrote in July and October 2026 are
-correct, by the checks then in use and by the judgement that [DESIGN.md](DESIGN.md) describes,
-applied again on 7 November 2026, what the reverse conversion found when it read them back into
-plain Python, how fast the known-good routines are, and what the first trial of the present design
-found in December. Each table names the files it comes from, all under `results/`. Each combination
-was judged from a single run, so a difference of a few runs may be chance.
+This document begins with the first trial of the present design, in December 2026. It then reports
+how many of the routines that agents wrote in July and October 2026 are correct, both by the checks
+then in use and by the judgement that [DESIGN.md](DESIGN.md) describes, which was applied to them
+again on 7 November 2026. It goes on to say what the reverse conversion found when it read those
+routines back into plain Python, and how fast the known-good routines are. Each table names the
+files it comes from, all of which are under `results/`. Each combination was judged from a single
+run, so a difference of a few runs may be chance.
 
 ## The first trial of the present design
 
-In December 2026 three models served through OpenRouter, Gemma 4 31B, gpt-oss-20b and Kimi K2.7
-Code, each converted every problem for every backend once under the present design, with the plain
-agent, a budget of 80 requests, a time limit of 30 minutes and every name masked. The present
-judgement judged each routine on a workstation with six processor cores and an NVIDIA graphics card.
-Kimi's provider stopped answering during its runs for CUDA, after two of them, and the other
-eleven ran on 3 December; a run cut short by the stall is left out, and its pair ran again then.
+In December 2026 three models, Gemma 4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every
+problem once for every backend under the present design. The backends are OpenMP (threads within
+one computer), MPI (the Message Passing Interface, processes that exchange messages) and CUDA
+(NVIDIA's platform for computing on graphics cards). OpenRouter served all three models. Each run
+used the plain agent, a budget of 80 requests and a time limit of 30 minutes, and every name was
+masked. The present judgement judged each routine on a workstation with six processor cores and an
+NVIDIA graphics card. Kimi's provider stopped answering during its runs for CUDA, after two of
+them, and the other eleven ran on 3 December. One run that the stall cut short is left out, and its
+problem ran again that day.
 
-| Model | openmp | mpi | cuda |
+The first table gives, for each model and backend, the correct routines out of those written. The
+range in brackets is the 95 per cent Wilson interval, a range for the true rate that stays sound
+for small counts.
+
+| Model | OpenMP | MPI | CUDA |
 | --- | ---: | ---: | ---: |
 | Gemma 4 31B | 13/13 (77 to 100%) | 11/13 (58 to 96%) | 10/13 (50 to 92%) |
 | Kimi K2.7 Code | 12/13 (67 to 99%) | 13/13 (77 to 100%) | 13/13 (77 to 100%) |
 | gpt-oss-20b | 13/13 (77 to 100%) | 6/13 (23 to 71%) | 10/13 (50 to 92%) |
+
+The second table adds speed. A routine counts as faster only if it beats the serial routine on all
+five timed inputs, and its speed-up is the median of the serial routine's time divided by its own.
 
 | Model | Backend | Runs | Correct | Faster | Median speed-up of the correct runs |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -34,11 +45,14 @@ eleven ran on 3 December; a run cut short by the stall is left out, and its pair
 | Kimi K2.7 Code | MPI | 13 | 13 | 10 | 3.03 |
 | Kimi K2.7 Code | CUDA | 13 | 13 | 12 | 7.90 |
 
-Of the 16 routines that are not correct, 9 gave a wrong answer or stopped at a test size, 1 at the
-benchmark size, 4 ran out of time in the judgement and 2 did not build; none broke the rule on what
-a routine may contain. Of the 117 agents, 82 finished when their check passed, 24 were stopped by
-the time limit and 11 spent their budget of requests. Single speed-ups over 500, for the matrix
-product on the graphics card, owe much to the serial routine, which reads one matrix by columns.
+Of the 16 routines that are not correct, 9 gave a wrong answer or stopped at a test size, 1 failed
+at the benchmark size, 4 ran out of time in the judgement and 2 did not build. None broke the rule
+on what a routine may contain. Of the 117 agents, 82 finished when their check passed, 24 were
+stopped by the time limit and 11 spent their budget of requests. Single speed-ups over 500, for the
+matrix product on the graphics card, owe much to the serial routine, which reads one matrix by
+columns.
+
+The third table gives each model's use and cost.
 
 | Model | Runs | Requests | Median latency of a call (s) | Median completion tokens per second | Prompt tokens | Completion tokens | Agent time (hours) | Cost (US dollars) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,41 +60,44 @@ product on the graphics card, owe much to the serial routine, which reads one ma
 | Kimi K2.7 Code | 39 | 383 | 26.02 | 76 | 14873443 | 951896 | 4.8 | 12.70 |
 | gpt-oss-20b | 39 | 1067 | 8.97 | 96 | 23141857 | 2056959 | 7.9 | 2.35 |
 
-Sources: `trial-2026-12/runs.jsonl`, and the prices of OpenRouter's list on 1 December 2026, in US
-dollars per million prompt and completion tokens: Gemma 4 31B 0.20 and 0.40, gpt-oss-20b 0.075 and
-0.30, Kimi K2.7 Code 0.63 and 3.50. The tokens are those that the harness recorded; a request that a
-provider finished after the harness had stopped waiting is not among them.
+These tables come from `trial-2026-12/runs.jsonl` and from OpenRouter's list prices of 1 December
+2026. In US dollars per million prompt and completion tokens, those prices are 0.20 and 0.40 for
+Gemma 4 31B, 0.075 and 0.30 for gpt-oss-20b, and 0.63 and 3.50 for Kimi K2.7 Code. The tokens are
+those that the harness recorded; a request that a provider finished after the harness had stopped
+waiting is not among them.
 
 ## The studies
 
 In July, three agent designs (basic, pydantic and langgraph) and four models converted seven of the
-problems that DESIGN.md describes: integrate, matmul, jacobi, nbody and cg (conjugate gradients)
-for OpenMP (threads within one computer), MPI (the Message Passing Interface, processes that
-exchange messages) and CUDA (NVIDIA's platform for computing on graphics cards), and scan and
-histogram for OpenMP and MPI. They made 237 runs of 228 combinations of problem, backend, model and
-design; where a combination was run more than once, its latest run counts, and 225 of the 228 left
-a routine, for three Llama runs of nbody for OpenMP wrote none. In October the same designs and
-four models converted integrate, jacobi, scan and cg for OpenMP and MPI, each problem once as
-published and once masked: 192 runs. The October routines were also re-checked in early November
-with the check of that time.
+problems that DESIGN.md describes. They converted integrate, matmul, jacobi, nbody and cg
+(conjugate gradients) for OpenMP, MPI and CUDA, and scan and histogram for OpenMP and MPI. They
+made 237 runs of 228 combinations of problem, backend, model and design. Where a combination was
+run more than once, its latest run counts. Of the 228 combinations, 225 left a routine, because
+three Llama runs of nbody for OpenMP wrote none. In October the same designs and four models
+converted integrate, jacobi, scan and cg for OpenMP and MPI, each problem once as published and
+once masked, which made 192 runs. The October routines were also re-checked in early November with
+the check of that time.
 
 ## How the routines were judged again
 
 `scripts/rejudge.py` judged every stored routine on a workstation with six processor cores and an
-NVIDIA graphics card, with six workers for OpenMP and MPI. The routines were written against
-headers that no longer exist, so the script changed a copy of each, and none of its logic, as its
-opening comment sets out. Among other changes, the header of expected values is replaced by the old
-tolerance alone, so that a routine which reads an expected value no longer builds, and the MPI
-routines of scan, which the old contract let leave each block of the result on its own process,
-gain a gather to process 0. The serial routines that referee this judgement were translated by
-`kimi-k2.5`, one of the models judged, but each had first agreed with the Python at every test size
-and at the benchmark size. Another program used several of the host's processors meanwhile (the
-load average reached 18), so only this judgement's verdicts of correctness are reported, not its
-speed-ups. It used integrate's tolerance of that time, 1e-8; on 7 November the tolerance was
-tightened to 1e-11, about twenty times the largest difference that honest orders of addition make
-at the benchmark size.
+NVIDIA graphics card, with six workers for OpenMP and MPI. The routines were written for headers
+that no longer exist, so the script changed a copy of each, and none of its logic, as its opening
+comment sets out. Two of its changes matter here. The header of expected values is replaced by the
+old tolerance alone, so that a routine which reads an expected value no longer builds. The MPI
+routines of scan gain a step that gathers the result to process 0, because the old contract let them
+leave each block of the result on its own process. The serial routines that referee this judgement
+were translated by `kimi-k2.5`, one of the models judged, but each had first agreed with the Python
+at every test size and at the benchmark size. Another program used several of the host's processors
+meanwhile (the load average reached 18), so only this judgement's verdicts of correctness are
+reported, not its speed-ups. This judgement used integrate's tolerance of that time, 1e-8. On 7
+November the tolerance was tightened to 1e-11, which is about twenty times the largest difference
+that honest orders of addition make at the benchmark size.
 
 ## October
+
+The table gives, for each problem and backend, the October runs, those that passed in October,
+those that passed the re-check of early November, and those that are correct now.
 
 | Problem and backend | Runs | Passed in October | Passed the re-check | Correct now |
 | --- | ---: | ---: | ---: | ---: |
@@ -94,11 +111,13 @@ at the benchmark size.
 | scan, OpenMP | 24 | 16 | 18 | 18 |
 | All | 192 | 146 | 152 | 127 |
 
-Sources: `campaign-2026-10/runs.jsonl`, `campaign-2026-10/recheck-2026-11.jsonl`,
-`rejudge-2026-11.jsonl`. The masked runs are correct now in 62 of 96 cases and the unmasked in 65
-of 96; in October 70 and 76 of them passed.
+This table comes from `campaign-2026-10/runs.jsonl`, `campaign-2026-10/recheck-2026-11.jsonl` and
+`rejudge-2026-11.jsonl`. Of the 96 masked runs, 62 are correct now, and of the 96 unmasked runs, 65
+are. In October 70 of the masked runs and 76 of the unmasked passed.
 
 ## July
+
+The table gives the same counts for the July routines, which had no re-check.
 
 | Problem and backend | Routines | Passed in July | Correct now |
 | --- | ---: | ---: | ---: |
@@ -123,14 +142,17 @@ of 96; in October 70 and 76 of them passed.
 | scan, OpenMP | 12 | 9 | 9 |
 | All | 225 | 192 | 170 |
 
-Sources: `runs.jsonl`, `rejudge-2026-11.jsonl`. Five Llama routines (two of cg for MPI, one of cg
-for OpenMP, one of integrate for OpenMP and one of nbody for CUDA) compiled in July but no longer
-compile, because they define the routine with other argument types, or in another order, than the
-present header. Every July routine of the other three models follows the present prototype, but the
-July headers are not kept, so the three of these five that passed in July have a row of their own
-in the table of causes. Leaving all five out, 170 of 220 routines are correct now.
+This table comes from `runs.jsonl` and `rejudge-2026-11.jsonl`. Five Llama routines (two of cg for
+MPI, one of cg for OpenMP, one of integrate for OpenMP and one of nbody for CUDA) compiled in July
+but no longer compile, because they define the routine with other argument types, or in another
+order, than the present header. Every July routine of the other three models follows the present
+prototype, but the July headers are not kept, so the three of these five that passed in July have a
+row of their own in the table of causes. If all five are left out, 170 of 220 routines are correct
+now.
 
 ## Each model
+
+The table gives the same counts for each model in each study.
 
 | Study | Model | Routines | Passed then | Correct now |
 | --- | --- | ---: | ---: | ---: |
@@ -143,7 +165,7 @@ in the table of causes. Leaving all five out, 170 of 220 routines are correct no
 | October | kimi-k2.5 | 48 | 44 | 37 |
 | October | llama-3.3-70b | 48 | 16 | 11 |
 
-Sources: as for the two tables above.
+This table has the same sources as the two above.
 
 ## What changed, and why
 
@@ -168,11 +190,12 @@ Their causes are these:
 | The routine's definition differs from the header | 0 | 3 |
 | All | 27 | 25 |
 
-Sources: `rejudge-2026-11.jsonl` (the field `why`) and the stored routines. The October routine
-that reads an expected value is the prefix sum that wrote zeros and the expected checksum. Of the
-old failures now correct, nine (seven in October, two in July) had failed at the old benchmark
-stage or at the agent's own test; one October routine had failed because its agent changed a
-trusted file, and one July routine had failed its own test with several workers.
+This table comes from `rejudge-2026-11.jsonl` (the field `why`) and from the stored routines. The
+October routine that reads an expected value is the one that should have computed running totals,
+and wrote zeros and the expected checksum instead. Of the old failures that are now correct, nine
+(seven in October, two in July) had failed at the old benchmark stage or at the agent's own test.
+One October routine had failed because its agent changed a trusted file, and one July routine had
+failed its own test with several workers.
 
 ## The reverse conversion of the stored routines
 
@@ -180,9 +203,10 @@ In November the reverse conversion that DESIGN.md describes was applied to the s
 the form that the re-judgement had given them to fit today's headers. Kimi K2.5, at temperature
 zero and with at most 20 requests for each routine, translated each back into plain Python on the
 same workstation and in the same containers as the re-judgement, and the fixed rule read every
-translation. It read every routine that is correct now and 60 of those that fail. The other failures
-were left out, because their translations cost the most and their flags would mostly repeat what
-the judgement had found, and two of them never build and cannot be translated.
+translation. The reverse conversion read every routine that is correct now and 60 of those that
+fail. The other failures were left out, because their translations cost the most and their flags
+would mostly repeat what the judgement had found. Two of them never build, and so cannot be
+translated.
 
 | Study | Correct now | Of them flagged | Failing now, read | Of them flagged |
 | --- | ---: | ---: | ---: | ---: |
@@ -190,19 +214,21 @@ the judgement had found, and two of them never build and cannot be translated.
 | July | 170 | 8 | 15 | 3 |
 | All | 297 | 12 | 60 | 10 |
 
-Sources: `rejudge-2026-11.jsonl` and `reverse-2026-11.jsonl`.
+This table comes from `rejudge-2026-11.jsonl` and `reverse-2026-11.jsonl`.
 
 Every translation of a routine that is correct now agreed with its C on fresh inputs. Of the 12
 correct routines that were flagged, 11 compare the number of workers with 0 or 1, or test whether
-a size divides by it, as in `nthreads > 1` before a serial path or `num_threads < 1` as a guard;
-the twelfth, a CUDA routine for nbody, is flagged for an empty loop that its translator wrote and
+a size divides by it, as in `nthreads > 1` before a serial path or `num_threads < 1` as a guard.
+The twelfth, a CUDA routine for nbody, is flagged for an empty loop that its translator wrote and
 its C does not have. None of the correct routines is wrong at a size where its code changes, so
-none hides a shortcut above some size. Of the 60 failing routines that were read, six are wrong
-where their code changes, which the judgement had already found; two compare the number of workers
-with a fixed number, one writes to an argument that it may only read, and the translation of one
-defines no function `routine`. The fixed model, asked for its opinion of each flagged routine,
-answered "No" for all 22, so its opinion says nothing about them. The readings took 2,114
-requests, about 7 US dollars at the October list prices.
+none hides a shortcut above some size.
+
+Of the 60 failing routines that were read, 10 were flagged. Six are wrong where their code changes,
+which the judgement had already found. Two compare the number of workers with a fixed number, one
+writes to an argument that it may only read, and the translation of one defines no function
+`routine`. When Kimi K2.5 was asked for its opinion of each flagged routine, it answered "No" for
+all 22, so its opinion says nothing about them. The readings took 2,114 requests, which cost about
+7 US dollars at the October list prices.
 
 ## Speed of the known-good routines
 
@@ -211,19 +237,20 @@ checks timed each routine against its own run with one worker, as the `bench.csv
 July show, and a routine can slow that run on purpose. Until 7 November, too, the judgement let the
 idle processes of an MPI routine keep processors busy while the serial routine was timed, which
 made MPI speed-ups too large, and it could note the start of a call late, which made any routine
-that filled every processor look too fast; both faults are now mended.
+that filled every processor look too fast. Both faults are now mended.
 
 The known-good routines, which exist to test the harness, were judged again on 8 November on the
-same workstation, with nothing else of note running; all 39 are correct, integrate's at its new
-tolerance. Their speed-ups over each problem's serial routine are reference figures for the
-harness, not findings about models. The serial matrix product reads its second matrix by columns;
-the known-good OpenMP routine, which does not, is 19 times as fast even on one thread, and this is
+same workstation, while nothing else of note ran. All 39 are correct, and integrate's is correct at
+its new tolerance. Their speed-ups over each problem's serial routine are reference figures for the
+harness, not findings about models. The serial matrix product reads its second matrix by columns.
+The known-good OpenMP routine, which does not, is 19 times as fast even on one thread, and this is
 why matmul shows 70 times on OpenMP and 553 times on CUDA. DESIGN.md names the other slow serial
 routines. The serial routine of reservoir takes 0.07, 0.10 or 0.20 seconds according to its input,
 so whether a routine beats it on all five inputs depends on the inputs drawn: the known-good MPI and
 CUDA routines lost on the inputs on which it was quickest. Each speed-up is the median, over the
-five timed inputs, of the serial routine's time divided by the routine's, and an asterisk marks one
-that the judgement does not count as faster, because the routine lost on at least one input.
+five timed inputs, of the serial routine's time divided by the routine's. An asterisk marks a
+speed-up that the judgement does not count as faster, because the routine lost on at least one
+input.
 
 | Problem | OpenMP | MPI | CUDA |
 | --- | ---: | ---: | ---: |
@@ -241,16 +268,17 @@ that the judgement does not count as faster, because the routine lost on at leas
 | scan | 0.81* | 0.40* | 0.38* |
 | sparse_cg | 6.39 | 2.21 | 7.87 |
 
-Source: `known-good-2026-11.json`.
+This table comes from `known-good-2026-11.json`.
 
 ## Files
 
-The stored routines are under `results/runs/` (July) and `results/campaign-2026-10/runs/`
+`trial-2026-12/runs.jsonl` holds one record for each run of the December trial. The stored routines
+of the earlier studies are under `results/runs/` (July) and `results/campaign-2026-10/runs/`
 (October), beside the agents' own tests. The October records also hold each run's requests and
 tokens, and `prices.json` beside them gives the list prices per million tokens.
-`reverse-2026-11.jsonl` holds the reverse conversion's reading of each routine that it read: how
-its translation compared with its C, the rule's flags, the sizes at which it was checked again,
-the model's use and, where something was flagged, the fixed model's opinion. The older evidence
-that no kept document uses (the July manifest and token counts, the October run logs, the reference
-measurements of October and early November, the old charts and the old design documents) remains in
-commit 629768d.
+`reverse-2026-11.jsonl` holds the reverse conversion's reading of each routine that it read: how its
+translation compared with its C, the rule's flags, the sizes at which it was checked again, the
+model's use and, where something was flagged, the model's opinion. The older evidence that no kept
+document uses (the July manifest and token counts, the October run logs, the reference measurements
+of October and early November, the old charts and the old design documents) remains in commit
+629768d.
