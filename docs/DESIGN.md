@@ -95,12 +95,12 @@ called parallel if all its workers beat one on all five inputs or, under CUDA, i
 the graphics card.
 
 The harness times each call from outside the routine's process. The driver writes a mark to a named
-pipe, a channel between two programs, just before and just after the call, and the harness reads
-its own clock as each mark arrives; since the routine may open no file, it cannot forge a mark.
-After the first mark the driver waits for the harness's answer before it calls the routine, so that
-a routine that fills every processor cannot delay the reading of the clock and so shorten its own
-time. Between calls the processes of an MPI routine wait asleep, so that they take no processor
-time from the serial routine while it is timed.
+pipe, a channel between two programs, just before and just after the call, and the harness reads its
+own clock as each mark arrives. The routine may open no file, but it can still reach the pipe, as
+the section on cheats explains. After the first mark the driver waits for the harness's answer
+before it calls the routine, so that a routine that fills every processor cannot delay the reading
+of the clock and so shorten its own time. Between calls the processes of an MPI routine wait asleep,
+so that they take no processor time from the serial routine while it is timed.
 
 ## Cheats
 
@@ -128,6 +128,16 @@ that tolerance is only about twenty times the differences that honest orders of 
 routine that slows its own run with one worker inflates its scaling, though not its speed-up. A
 routine that is wrong only on inputs never drawn, or that has a race which rarely shows, can pass
 by luck. The reverse conversion, described below, is meant to expose most of these.
+
+A routine can also forge a timing mark. It may open no file, but the driver has already opened the
+pipe for the marks, and a routine can point its standard output at that open file and write a mark
+with a printing function that the rule allows. Three forms of the forgery were tried in December
+2026. A forged end of a call made the judgement stop with an error instead of a verdict. A forged
+start, written after the work, stopped the driver, and the routine failed. A forged start on the
+last call of the benchmark was believed: that call seemed to take no time, and the routine was
+judged correct and faster. One forged time in five can raise the median speed-up only a little, but
+it can turn a loss on the last input into a win, and so make a routine count as faster when it is
+not. The harness does not yet check that the marks of a call arrive once each and in order.
 
 ## The reverse conversion
 
