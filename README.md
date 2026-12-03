@@ -31,26 +31,25 @@ This repository is a public version of my own work, with proprietary material re
 
 In December 2026 the present design had its first trial with models under study. Three models served
 through OpenRouter, Gemma 4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for
-every backend once, with the plain agent and with every name masked. Of the 106 routines judged so
-far, 90 are correct, and 70 of those beat the serial routine on all five benchmark inputs. Kimi's
-runs for CUDA are not finished, because its provider stopped answering after two of them, and the
-rest will run again.
+every backend once, with the plain agent and with every name masked. Of the 117 routines, 101 are
+correct, and 80 of those beat the serial routine on all five benchmark inputs.
 
 | Model | OpenMP | MPI | CUDA |
 | --- | ---: | ---: | ---: |
 | Gemma 4 31B | 13 of 13 | 11 of 13 | 10 of 13 |
 | gpt-oss-20b | 13 of 13 | 6 of 13 | 10 of 13 |
-| Kimi K2.7 Code | 12 of 13 | 13 of 13 | 2 of 2 so far |
+| Kimi K2.7 Code | 12 of 13 | 13 of 13 | 13 of 13 |
 
 ![The chart shows, for each model in the trial and each backend, the share of its routines that are correct.](docs/trial-2026-12.svg)
 
 OpenMP was the easiest backend, with 38 of 39 routines correct. MPI and CUDA were harder, and
 gpt-oss-20b, the smallest model, wrote a correct MPI routine for only six of the thirteen problems.
+Kimi K2.7 Code, the dearest of the three, wrote 38 correct routines out of 39.
 No routine broke the rule on what a routine may contain. On a workstation with six processor cores
 and one graphics card, the median speed-up of a correct routine was 2.5 for Gemma 4 31B, 3.5 for
-gpt-oss-20b and 4.3 for Kimi K2.7 Code. The largest, over 500 for the matrix product on the graphics
+gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest, over 500 for the matrix product on the graphics
 card, owe much to the serial routine, which reads one matrix by columns and so runs about nineteen
-times slower than careful serial code. The trial cost about 12 US dollars of model calls, and the
+times slower than careful serial code. The trial cost about 20 US dollars of model calls, and the
 reverse check has not yet read its routines. [docs/RESULTS.md](docs/RESULTS.md) gives its tables.
 
 Agents wrote 417 routines in two earlier studies, in July and October 2026, under checks that the
