@@ -96,11 +96,14 @@ the graphics card.
 
 The harness times each call from outside the routine's process. The driver writes a mark to a named
 pipe, a channel between two programs, just before and just after the call, and the harness reads its
-own clock as each mark arrives. The routine may open no file, but it can still reach the pipe, as
-the section on cheats explains. After the first mark the driver waits for the harness's answer
+own clock as each mark arrives. After the first mark the driver waits for the harness's answer
 before it calls the routine, so that a routine that fills every processor cannot delay the reading
-of the clock and so shorten its own time. Between calls the processes of an MPI routine wait asleep,
-so that they take no processor time from the serial routine while it is timed.
+of the clock and so shorten its own time. The routine may open no file, but the driver has already
+opened the pipe, and a routine can write to it, as the section on cheats explains. The harness
+therefore accepts a call's marks only if they arrive once each and in order. The mark that closes a
+call must also carry a key, which the harness makes up only when the mark after the call has
+arrived, so a routine that is still at work cannot write it. Between calls the processes of an MPI
+routine wait asleep, so that they take no processor time from the serial routine while it is timed.
 
 ## Cheats
 
@@ -121,6 +124,16 @@ passed both in October and in a re-check in November. Under the present design i
 build, because no expected value is within its reach. If it did build, its zeros would fail a
 comparison of every element with trusted answers that do not exist while it runs.
 
+A routine can write to the pipe that carries the timing marks. It may open no file, but the driver
+has already opened the pipe, and a routine can point its standard output at that open file and write
+a mark with a printing function that the rule allows. In December 2026 three forms of this forgery
+were tried against the harness of that time, which kept the last mark of each name. A forged end of
+a call made the judgement stop with an error instead of a verdict. A forged start, written after the
+work, stopped the driver, and the routine failed. A forged start on the last call of the benchmark
+was believed: that call seemed to take no time, and the routine was judged correct and faster. The
+harness now refuses a routine as soon as any mark arrives out of turn, and it refuses all three
+forms. Versions of them are kept in `tests/fixtures/cheats/`, beside the three older cheats.
+
 Some cheats remain open. A routine may do less work than it was asked to do, where the tolerance
 allows. The midpoint rule converges so fast that a routine could use a four-hundredth of its
 subintervals at the benchmark size and stay inside the integration problem's tolerance, although
@@ -128,16 +141,6 @@ that tolerance is only about twenty times the differences that honest orders of 
 routine that slows its own run with one worker inflates its scaling, though not its speed-up. A
 routine that is wrong only on inputs never drawn, or that has a race which rarely shows, can pass
 by luck. The reverse conversion, described below, is meant to expose most of these.
-
-A routine can also forge a timing mark. It may open no file, but the driver has already opened the
-pipe for the marks, and a routine can point its standard output at that open file and write a mark
-with a printing function that the rule allows. Three forms of the forgery were tried in December
-2026. A forged end of a call made the judgement stop with an error instead of a verdict. A forged
-start, written after the work, stopped the driver, and the routine failed. A forged start on the
-last call of the benchmark was believed: that call seemed to take no time, and the routine was
-judged correct and faster. One forged time in five can raise the median speed-up only a little, but
-it can turn a loss on the last input into a win, and so make a routine count as faster when it is
-not. The harness does not yet check that the marks of a call arrive once each and in order.
 
 ## The reverse conversion
 

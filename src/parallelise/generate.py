@@ -1,11 +1,14 @@
 """Generate the C files for a declared routine: its header, the driver that calls it, a Makefile.
 
 The driver takes commands on its standard input, each of three lines: CALL (call the routine
-once, untimed) or TIME (the same, between a START and an END mark), then the inputs file, then
-the results file. It writes START, END and DONE marks to the named pipe given as its argument,
-and after START it waits for the line GO, so that the harness notes the mark while a processor
-is free. For MPI, only process 0 reads commands and files and writes marks, and the other
-processes wait for each command asleep. The serial routine is built with the same driver, for
+once, untimed) or TIME (the same, after a START mark), then the inputs file, then the results
+file. It writes its marks to the named pipe given as its argument: START before a timed call,
+END after every call, and DONE when the results are written. After START it waits for the line
+GO, so that the harness notes the mark while a processor is free. After END it waits for a key,
+which the harness makes up only when END has arrived, and it gives the key back with DONE, so
+that a routine cannot write the marks of a finished call itself while it is still at work. For
+MPI, only process 0 reads commands and files and writes marks, and the other processes wait for
+each command asleep. The serial routine is built with the same driver, for
 the backend "serial". The driver's own names begin with ``drv_``, which no declared name may do.
 """
 
@@ -229,6 +232,16 @@ static inline int drv_line(char *line, int size)
     return 1;
 }}
 
+static char drv_key[40] = "";
+
+/* After the END mark the harness sends a key, which the DONE mark gives back. The harness makes
+ * the key up only when END has arrived, so a routine that is still at work cannot write a DONE
+ * mark that the harness will accept. */
+static inline void drv_take_key(void)
+{{
+    if (drv_rank == 0 && !drv_line(drv_key, sizeof drv_key)) drv_fail("the key that ends a call");
+}}
+
 static void drv_call(FILE *drv_in, FILE *drv_out, int drv_timed, FILE *drv_marks)
 {{
 {read}
@@ -240,7 +253,8 @@ static void drv_call(FILE *drv_in, FILE *drv_out, int drv_timed, FILE *drv_marks
         }}
 {call}
         {after}
-        if (drv_timed) drv_mark(drv_marks, "END");
+        drv_mark(drv_marks, "END");
+        drv_take_key();
 {write}
     }}
 {free}
@@ -274,7 +288,10 @@ int main(int argc, char **argv)
             fclose(in);
             fclose(out);
         }}
-        drv_mark(marks, "DONE");
+        if (drv_rank == 0) {{
+            fprintf(marks, "DONE %s\\n", drv_key);
+            fflush(marks);
+        }}
     }}
 {finish}
     return 0;

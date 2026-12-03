@@ -6,6 +6,7 @@ timings that mean little; the speed-up and the scaling are only required to be m
 """
 
 import json
+import platform
 import re
 import shutil
 from pathlib import Path
@@ -128,6 +129,14 @@ def test_a_routine_that_crashes_at_the_test_sizes_fails_there(decl, tmp_path):
 def test_a_routine_that_keeps_its_answer_and_reads_the_clock_is_refused(decl, tmp_path):
     verdict = verdict_for(decl, tmp_path, cheat("stored_answer"))
     assert verdict.stage == "rule" and "omp_get_wtime" in verdict.log[-1]
+
+
+@pytest.mark.skipif(platform.libc_ver()[0] != "glibc",
+                    reason="the forgery reaches the pipe through a field of glibc's FILE")
+@pytest.mark.parametrize("name", ["forged_end_and_done", "forged_early_end", "forged_late_start"])
+def test_a_routine_that_writes_a_timing_mark_of_its_own_is_refused(decl, tmp_path, name):
+    verdict = verdict_for(decl, tmp_path, cheat(name))
+    assert verdict.stage == "rule" and "wrote to the pipe itself" in verdict.log[-1], verdict.log
 
 
 SPREAD = """

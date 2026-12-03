@@ -99,27 +99,49 @@ class Driver:
                 said = self.errors.read_text(errors="replace").strip()[-300:]
                 raise _Stop(self.stage, f"the program stopped ({said or self.proc.returncode})")
         line, self.buffer = self.buffer.split(b"\n", 1)
-        return line.decode(), time.perf_counter()
+        return line.decode(errors="replace"), time.perf_counter()
 
-    def call(self, inputs: Path, results: Path, timed: bool) -> float | None:
-        """Make one call; return its time in seconds when it is timed."""
+    def _expect(self, wanted: str) -> float:
+        """Read the next mark, which must be ``wanted``; return the time at which it arrived."""
+        got, when = self._mark()
+        if got != wanted:
+            due, came = wanted.split(" ")[0], got.split(" ")[0][:12]
+            what = "DONE without its call's key" if came == due else f"{came!r} where {due} was due"
+            raise _Stop(
+                "rule",
+                f"the routine is refused: a mark reached the harness out of turn ({what}); "
+                "the driver writes each mark once and in order, so the routine wrote to the pipe "
+                "itself",
+            )
+        return when
+
+    def _send(self, text: str, when: str) -> None:
         assert self.proc.stdin is not None
         try:
-            self.proc.stdin.write(f"{'TIME' if timed else 'CALL'}\n{inputs}\n{results}\n")
+            self.proc.stdin.write(text)
             self.proc.stdin.flush()
         except BrokenPipeError:
-            raise _Stop(self.stage, "the program stopped before it was called") from None
-        marks = {}
-        while "DONE" not in marks:
-            name, when = self._mark()
-            marks[name] = when
-            if name == "START":  # noted; now the driver may call the routine
-                try:
-                    self.proc.stdin.write("GO\n")
-                    self.proc.stdin.flush()
-                except BrokenPipeError:
-                    raise _Stop(self.stage, "the program stopped at the start of a call") from None
-        return marks["END"] - marks["START"] if timed else None
+            raise _Stop(self.stage, f"the program stopped {when}") from None
+
+    def call(self, inputs: Path, results: Path, timed: bool) -> float | None:
+        """Make one call; return its time in seconds when it is timed.
+
+        The driver's marks must arrive once each and in order: START for a timed call, then
+        END, then DONE with a key that the harness makes up only when END has arrived. A
+        routine that writes to the pipe itself breaks that order, and is refused.
+        """
+        self._send(f"{'TIME' if timed else 'CALL'}\n{inputs}\n{results}\n",
+                   "before it was called")
+        start = 0.0
+        if timed:
+            start = self._expect("START")
+            # The mark is noted; now the driver may call the routine.
+            self._send("GO\n", "at the start of a call")
+        end = self._expect("END")
+        key = secrets.token_hex(8)
+        self._send(f"{key}\n", "at the end of a call")
+        self._expect(f"DONE {key}")
+        return end - start if timed else None
 
     def close(self) -> None:
         try:
