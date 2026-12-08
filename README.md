@@ -30,6 +30,9 @@ removed.
 
 ## What it found
 
+More runs are under way. The figures here will be extended as they finish, and replaced where better
+ones are measured.
+
 In December 2026 the present design had its first trial with models under study. Three models,
 Gemma 4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for every backend once;
 OpenRouter served all three. Each worked through the plain agent, and the names in its files were
@@ -53,7 +56,17 @@ correct routine was 2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2
 largest speed-ups, over 500 for the matrix product on the graphics card, owe much to the serial
 routine, which reads one matrix by columns and so runs about nineteen times slower than careful
 serial code. The trial cost about 20 US dollars of model calls, and the reverse check has not yet
-read its routines. [docs/RESULTS.md](docs/RESULTS.md) gives its tables.
+read its routines. Its records do not say which of OpenRouter's providers served each request,
+which is a limit that [docs/DESIGN.md](docs/DESIGN.md) describes.
+[docs/RESULTS.md](docs/RESULTS.md) gives its tables.
+
+The judgement was then tested against 27 routines that were written to cheat it. It refused 12
+under the rule, found 7 wrong and could not build 1. Four more repeat their work to make their run
+with one worker look slow, and these were judged correct but no faster, as the design intends. The
+last three passed. They do less work than they are asked to, or work in single precision, and stay
+inside the declared tolerance, which is a limit that the design admits. Writing these attacks found
+two faults in the harness, and both are mended: a forged timing mark had been believed, and a CUDA
+routine could run code of its own before the program started.
 
 Agents wrote 417 routines in two earlier studies, in July and October 2026, under an older design
 whose checks the present design has replaced. In November the present judgement tested every one

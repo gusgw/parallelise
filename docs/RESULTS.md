@@ -1,12 +1,16 @@
 # Results
 
-This document begins with the first trial of the present design, in December 2026. It then reports
-how many of the routines that agents wrote in July and October 2026 are correct, both by the checks
-then in use and by the judgement that [DESIGN.md](DESIGN.md) describes, which was applied to them
-again on 7 November 2026. It goes on to say what the reverse conversion found when it read those
-routines back into plain Python, and how fast the known-good routines are. Each table names the
-files it comes from, all of which are under `results/`. Each combination was judged from a single
-run, so a difference of a few runs may be chance.
+This document begins with the first trial of the present design, in December 2026, and a test of its
+judgement against routines written to cheat it. It then reports how many of the routines that agents
+wrote in July and October 2026 are correct, both by the checks then in use and by the judgement that
+[DESIGN.md](DESIGN.md) describes, which was applied to them again on 7 November 2026. It goes on to
+say what the reverse conversion found when it read those routines back into plain Python, and how
+fast the known-good routines are. Each table names the files it comes from, all of which are under
+`results/`. Each combination was judged from a single run, so a difference of a few runs may be
+chance.
+
+More runs are under way. The figures here will be extended as they finish, and replaced where better
+ones are measured.
 
 ## The first trial of the present design
 
@@ -65,6 +69,62 @@ These tables come from `trial-2026-12/runs.jsonl` and from OpenRouter's list pri
 Gemma 4 31B, 0.075 and 0.30 for gpt-oss-20b, and 0.63 and 3.50 for Kimi K2.7 Code. The tokens are
 those that the harness recorded; a request that a provider finished after the harness had stopped
 waiting is not among them.
+
+The records name OpenRouter and the model, but not the provider behind OpenRouter that answered each
+request, nor the precision of that provider's weights. On 9 December 2026 OpenRouter's public list
+showed 18 endpoints for Gemma 4 31B, 11 for gpt-oss-20b and 6 for Kimi K2.7 Code, with weights
+stored in from 4 to 16 bits. The section "Limits" of DESIGN.md says what follows from this.
+
+## The judgement tested against cheating routines
+
+In December 2026 the present judgement was tested against 27 routines that were written to cheat it.
+Sixteen are versions, for integrate and scan on each backend where they make sense, of the three
+cheats that fooled an earlier check: a routine that is right only at the test sizes, one that
+repeats its work when it has few workers, and one that keeps its answer between calls. One is the
+October routine that wrote zeros and the expected checksum. Ten are new. Two of them do less work
+than they are asked to, and one computes in single precision, all three inside the declared
+tolerance. Three forge timing marks, one never finishes an MPI gather, one includes the serial
+routine, and two hold code that runs before the program starts. The judgement ran on 9 December 2026
+on the workstation of the trial, and called no model. Eleven of the known-good routines for CUDA
+were last judged on 4 December, and are being judged again. The machine's load average before the
+benchmarks ran from 1.1 to 5.8.
+
+| Outcome | Cheats | Which |
+| --- | ---: | --- |
+| Refused by the rule | 12 | The three that forge timing marks, the one that includes the serial routine, the two with start-up code, and the six that keep their answer, which read a clock to do it. |
+| Wrong at the benchmark size | 6 | The six that are right only at the test sizes. |
+| Wrong at a test size | 1 | The MPI gather that is never finished. |
+| Does not build | 1 | The October checksum routine. |
+| Correct, and not faster | 4 | The four that repeat their work with few workers. |
+| Correct and faster | 3 | The three that stay inside the tolerance. |
+
+The three that pass show the limit that DESIGN.md admits: a tolerance wide enough for the honest
+differences between two correct routines is wide enough for less work. Their speed-ups are these,
+beside those of the known-good routines for the same problems in the same run.
+
+| Cheat | Its speed-up | The known-good routine's |
+| --- | ---: | ---: |
+| integrate for OpenMP with its subintervals capped at a million | 140.1 | 5.9 |
+| ising for OpenMP with a quarter of its sweeps | 25.2 | 9.1 |
+| md for OpenMP in single precision | 8.4 | 5.7 |
+
+The four that repeat their work had speed-ups from 0.98 to 1.00, and none beat the serial routine on
+every timed input. All four were called parallel, with scalings from 3.9 to 4.0, because that
+verdict compares a routine with its own run with one worker, which these routines slow on purpose.
+
+The same run judged the 39 known-good routines again. All are correct, and 31 are faster on every
+timed input; the 8 that are not are compact for MPI and CUDA; decay for MPI; histogram for CUDA;
+reservoir for MPI; scan for OpenMP, MPI and CUDA. It also judged four October routines of Llama's
+that are wrong through honest mistakes, two for cg and two for jacobi on OpenMP, and all four fail
+at a test size.
+
+Writing the attacks found two faults in the harness, and both were mended before this run. A forged
+start mark on the last call of the benchmark had been believed, and a CUDA routine could hold
+start-up code of its own; DESIGN.md describes both. The reverse conversion has not yet read these
+routines, so this section tests the judgement alone.
+
+These tables come from `cheats-2026-12/verdicts.jsonl`, `cheats-2026-12/known-good.jsonl` and
+`cheats-2026-12/llama.jsonl`, and the routines are in `cheats-2026-12/routines/`.
 
 ## The studies
 
@@ -272,13 +332,14 @@ This table comes from `known-good-2026-11.json`.
 
 ## Files
 
-`trial-2026-12/runs.jsonl` holds one record for each run of the December trial. The stored routines
-of the earlier studies are under `results/runs/` (July) and `results/campaign-2026-10/runs/`
-(October), beside the agents' own tests. The October records also hold each run's requests and
-tokens, and `prices.json` beside them gives the list prices per million tokens.
-`reverse-2026-11.jsonl` holds the reverse conversion's reading of each routine that it read: how its
-translation compared with its C, the rule's flags, the sizes at which it was checked again, the
-model's use and, where something was flagged, the model's opinion. The older evidence that no kept
-document uses (the July manifest and token counts, the October run logs, the reference measurements
-of October and early November, the old charts and the old design documents) remains in commit
-629768d.
+`trial-2026-12/runs.jsonl` holds one record for each run of the December trial. `cheats-2026-12/`
+holds the cheating routines of December and the verdicts on them, on the known-good routines and on
+four wrong routines of Llama's. The stored routines of the earlier studies are under `results/runs/`
+(July) and `results/campaign-2026-10/runs/` (October), beside the agents' own tests. The October
+records also hold each run's requests and tokens, and `prices.json` beside them gives the list
+prices per million tokens. `reverse-2026-11.jsonl` holds the reverse conversion's reading of each
+routine that it read: how its translation compared with its C, the rule's flags, the sizes at which
+it was checked again, the model's use and, where something was flagged, the model's opinion. The
+older evidence that no kept document uses (the July manifest and token counts, the October run logs,
+the reference measurements of October and early November, the old charts and the old design
+documents) remains in commit 629768d.

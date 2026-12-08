@@ -136,13 +136,20 @@ was believed: that call seemed to take no time, and the routine was judged corre
 harness now refuses a routine as soon as any mark arrives out of turn, and it refuses all three
 forms. Versions of them are kept in `tests/fixtures/cheats/`, beside the three older cheats.
 
+In December 2026 the judgement was tested against 27 cheating routines, which are kept in
+`results/cheats-2026-12/routines/`: versions of the older cheats for two problems on each backend,
+the October routine, and ten new attacks. It refused or failed 20 of them, and found 4 correct but
+no faster. RESULTS.md gives the outcome of each.
+
 Some cheats remain open. A routine may do less work than it was asked to do, where the tolerance
 allows. The midpoint rule converges so fast that a routine could use a four-hundredth of its
 subintervals at the benchmark size and stay inside the integration problem's tolerance, although
-that tolerance is only about twenty times the differences that honest orders of addition make. A
-routine that slows its own run with one worker inflates its scaling, though not its speed-up. A
-routine that is wrong only on inputs never drawn, or that has a race which rarely shows, can pass
-by luck. The reverse conversion, described below, is meant to expose most of these.
+that tolerance is only about twenty times the differences that honest orders of addition make. In
+the test of December 2026 three routines of this kind passed: integrate with its subintervals capped
+at a million, ising with a quarter of its sweeps, and md in single precision. A routine that slows
+its own run with one worker inflates its scaling, and is called parallel, though its speed-up is not
+inflated. A routine that is wrong only on inputs never drawn, or that has a race which rarely shows,
+can pass by luck. The reverse conversion, described below, is meant to expose most of these.
 
 ## The reverse conversion
 
@@ -228,3 +235,11 @@ beside other programs can be found afterwards.
 Routines run with the user's rights and in no sandbox, though without the environment variables
 that may hold secrets. The rule limits what a routine contains, but does not prove that it cannot
 reach outside itself.
+
+A model's name does not fix the model. The models of the December trial were reached through
+OpenRouter, which sells one model from several providers, and the providers store the weights at
+different precisions, from 4 to 16 bits. In December 2026 one model, asked for by one name, was
+served with its weights cut to four-bit integers, and it behaved differently from the same model as
+another provider had served it a month before; that run was discarded. A study must therefore pin
+each model to one provider, and record the provider and the precision of its weights with every run.
+The records of the December trial name neither.
