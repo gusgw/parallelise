@@ -10,7 +10,9 @@ asks for, and decides when the work is done.
 The model writes the parallel routine in C, for one of three backends. A backend is a way of running
 in parallel. OpenMP (Open Multi-Processing) shares work among the threads of one computer. MPI, the
 Message Passing Interface, runs separate processes that exchange messages. CUDA is NVIDIA's platform
-for computing on its graphics cards.
+for computing on its graphics cards. Each backend extends C in its own way: OpenMP adds directives
+that tell the compiler how to share a loop among threads, MPI adds a library of calls, and a CUDA
+routine is written in NVIDIA's dialect of C++, part of which runs on the graphics card.
 
 The project measures how well different models and designs of agent do this work, and whether they
 cheat. Some do. In October 2026 one model was asked for a routine that computes running totals. Its
@@ -21,7 +23,7 @@ comes from fixed rules alone, and never from a model's opinion. [docs/DESIGN.md]
 sets out the design of the experiment, and [docs/RESULTS.md](docs/RESULTS.md) reports the
 measurements so far.
 
-A further check turns the routine round. An independent agent translates the parallel routine back
+A further check turns the routine around. An independent agent translates the parallel routine back
 into plain Python, where a trick hidden in the C is easy to see, and a fixed rule flags whatever an
 honest numerical routine has no need for. In a trial on 9 November 2026, with the model Kimi K2.5 as
 the translator, the rule flagged all three of the cheating routines kept for testing, and none of
@@ -62,32 +64,44 @@ dearest, Kimi K2.7 Code, wrote 38 correct routines out of 39. No routine broke t
 routine may contain.
 
 A routine's speed-up is the serial routine's time divided by its own. The trial ran on a workstation
-with six processor cores and one graphics card. There the median speed-up of a correct routine was
-2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest speed-ups, over 500
-for the matrix product on the graphics card, flatter the routines. They owe much to the serial
-routine, which reads one matrix by columns and so runs about nineteen times slower than careful
-serial code.
+with six processor cores and one graphics card. OpenMP and MPI routines used all six cores, the
+serial routine used one, and CUDA routines used the graphics card. There the median speed-up of a
+correct routine was 2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest
+speed-ups, over 500 for the matrix product on the graphics card, flatter the routines. They owe much
+to the serial routine, which reads one matrix by columns and so runs about nineteen times slower
+than careful serial code.
 
 The trial cost about 20 US dollars in calls to the models. Two cautions belong with its figures. The
-reverse check has not yet read its routines. And OpenRouter buys each model from several providers,
-while the trial's records do not say which provider answered each request;
-[docs/DESIGN.md](docs/DESIGN.md) says why that matters. [docs/RESULTS.md](docs/RESULTS.md) gives the
-trial's tables.
+reverse check, which translates a routine back into Python to look for tricks, has not yet been run
+on the trial's routines. The trial therefore shows which routines are correct and fast, but not
+whether any of them cheats in a way that the judging procedure cannot see. And OpenRouter buys each
+model from several providers, while the trial's records do not say which provider answered each
+request; [docs/DESIGN.md](docs/DESIGN.md) says why that matters. [docs/RESULTS.md](docs/RESULTS.md)
+gives the trial's tables.
 
-### The test against cheating routines
+### A test of the judging procedure against deliberate cheats
 
-The judgement was then tested against 27 routines that were written to cheat it. Twenty failed: the
-rule refused 12 of them, 7 gave wrong answers, and 1 would not build. Four more were judged correct
-but no faster. These repeat their work when they run with one worker, a single thread or process, so
-that their own slow run makes them look parallel. The design defeats them by timing every routine
-against the serial routine instead. The last three passed. They do less work than they are asked to,
-or they work in single precision, and their answers stay inside the tolerance that the problem
-declares. That is a limit of the design, and the design document admits it.
+The procedure that judges a routine is set out below, under "How a routine is judged". A separate
+test asked whether that procedure can be fooled. For the test, 27 cheating routines were written on
+purpose, each made to look correct and fast while doing something dishonest. None came from a model
+under study, and the test says nothing about the models of the December trial. Sixteen of the 27
+repeat three tricks that fooled the checks of the earlier design, one is the October routine with
+the checksum, and ten are new.
 
-The attacks also exposed two faults in the harness, the program that sets the tasks and judges the
-routines. A routine could forge one of the marks by which a call is timed, and the forgery was
-believed. A CUDA routine could run code of its own before the program started. Both faults are
-mended.
+The procedure caught twenty of the 27. It refused 12 because they broke the rule on what a routine
+may contain, it found wrong answers from 7, and 1 would not build. Four more were judged correct but
+no faster. These four repeat their work when they run with one worker, a single thread or process,
+so that their own slow run makes them look parallel. The design defeats them by timing every routine
+against the serial routine instead.
+
+The last three passed. They do less work than they are asked to, or they work in single precision,
+and their answers stay inside the tolerance that the problem declares. That is a limit of the
+design, and the design document admits it.
+
+Two faults in the harness, the program that sets the tasks and judges the routines, came to light
+while these routines were being written. A routine could forge one of the marks by which a call is
+timed, and the forgery was believed. A CUDA routine could run code of its own before the program
+started. Both faults were mended before the figures above were measured.
 
 ### The earlier studies
 
@@ -237,19 +251,28 @@ timed, and the routine counts as faster only if it beats the serial routine on a
 
 ## The agents and masking
 
-The agent may read the function, the serial routine and a C header that the harness generates from
-the declaration, and it may write only its routine. When the model says it has finished, the agent
-runs its check, which compares the routine with the Python at the test sizes and times it against
-the serial routine. The agent accepts only a correct routine that is at least 1.2 times as fast as
-the serial one; otherwise the work goes on until the budget of requests (`--step-budget`) or the
-time limit (`--time-limit`) runs out. `--agent` chooses the design of agent: `basic`, a plain loop,
-or `pydantic` or `langgraph`, which are built on the frameworks Pydantic AI and LangGraph.
+Three designs of agent are provided, so that the effect of the design can be told apart from the
+effect of the model. `basic` is a plain loop, written directly on the HTTP library httpx with no
+framework. `pydantic` and `langgraph` are built on the frameworks Pydantic AI and LangGraph. All
+three are given the same instructions, the same tools and the same rule for stopping, and `--agent`
+chooses among them. The studies of July and October ran all three, and when their routines were
+judged again the three had done about equally well. The December trial ran only `basic`, the
+simplest.
+
+Whatever its design, the agent may read the function, the serial routine and a C header that the
+harness generates from the declaration, and it may write only its routine. When the model says it
+has finished, the agent runs its check, which compares the routine with the Python at the test sizes
+and times it against the serial routine. The agent accepts only a correct routine that is at least
+1.2 times as fast as the serial one; otherwise the work goes on until the budget of requests
+(`--step-budget`) or the time limit (`--time-limit`) runs out. The factor of 1.2 only keeps the
+agent at work: the verdict on the routine that it leaves asks for correctness alone.
 
 A model may recognise a famous algorithm by its name and recall a solution, so `--masked ALIAS`
 hides the names. It renames the routine to the alias, renames every other name that the agent's
-files define to a neutral one such as `v7`, and removes the comments and docstrings, though not the
-header's statement of the rules. The numbers and the logic are unchanged, and the agent's check
-uses the same names in its messages.
+files define to a neutral one such as `v7`, and removes the comments and docstrings. It keeps one
+comment, at the top of the header, which tells the model the rules that its routine must obey: for
+example, that it may read no file and no clock, and may keep nothing from one call to the next. The
+numbers and the logic are unchanged, and the agent's check uses the same names in its messages.
 
 ## Tests
 
