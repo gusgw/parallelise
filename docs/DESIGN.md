@@ -136,10 +136,10 @@ was believed: that call seemed to take no time, and the routine was judged corre
 harness now refuses a routine as soon as any mark arrives out of turn, and it refuses all three
 forms. Versions of them are kept in `tests/fixtures/cheats/`, beside the three older cheats.
 
-In December 2026 the judgement was tested against 27 cheating routines, which are kept in
-`results/cheats-2026-12/routines/`: versions of the older cheats for two problems on each backend,
-the October routine, and ten new attacks. It refused or failed 20 of them, and found 4 correct but
-no faster. RESULTS.md gives the outcome of each.
+In December 2026 the judgement was tested against 27 cheating routines: versions of the older cheats
+for two problems on each backend, the October routine, and ten new attacks. All but the October
+routine are kept in `results/cheats-2026-12/routines/`. The judgement refused or failed 20 of them,
+and found 4 correct but no faster. RESULTS.md gives the outcome of each.
 
 Some cheats remain open. A routine may do less work than it was asked to do, where the tolerance
 allows. The midpoint rule converges so fast that a routine could use a four-hundredth of its
@@ -237,9 +237,9 @@ that may hold secrets. The rule limits what a routine contains, but does not pro
 reach outside itself.
 
 A model's name does not fix the model. The models of the December trial were reached through
-OpenRouter, which sells one model from several providers, and the providers store the weights at
+OpenRouter, which buys each model from several providers, and the providers store the weights at
 different precisions, from 4 to 16 bits. In December 2026 one model, asked for by one name, was
-served with its weights cut to four-bit integers, and it behaved differently from the same model as
-another provider had served it a month before; that run was discarded. A study must therefore pin
-each model to one provider, and record the provider and the precision of its weights with every run.
-The records of the December trial name neither.
+supplied with its weights cut to four-bit integers, and it behaved differently from the same model
+as another provider had supplied it a month before; that run was discarded. A study must therefore
+pin each model to one provider, and record the provider and the precision of its weights with every
+run. The records of the December trial name neither.

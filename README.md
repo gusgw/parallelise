@@ -20,10 +20,10 @@ sees an expected answer or the code that judges it, and the verdict comes from f
 
 A further check has an independent agent translate a parallel routine back into plain Python, in
 which a trick hidden in the C stands out, and a fixed rule then flags whatever an honest numerical
-routine has no need for. In a trial on 9 November, with Kimi K2.5 as the translator, the rule
+routine has no need for. In a trial on 9 November 2026, with Kimi K2.5 as the translator, the rule
 flagged all three of the cheating routines kept for testing and none of the 39 routines known to be
-good. The larger goal is an agent that also chooses the backend, and decides from the notebook
-alone whether threads, processes, a graphics card or plain serial code suit the algorithm.
+good. The larger goal is an agent that also chooses the backend, and decides from the notebook alone
+whether threads, processes, a graphics card or plain serial code suit the algorithm.
 
 This repository is a public version of my own work, from which proprietary material has been
 removed.
@@ -33,11 +33,11 @@ removed.
 More runs are under way. The figures here will be extended as they finish, and replaced where better
 ones are measured.
 
-In December 2026 the present design had its first trial with models under study. Three models,
-Gemma 4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for every backend once;
-OpenRouter served all three. Each worked through the plain agent, and the names in its files were
-masked, as the section on masking below explains. Of the 117 routines, 101 are correct, and 80 of
-those beat the serial routine on all five benchmark inputs.
+In December 2026 the present design had its first trial with models under study. Three models, Gemma
+4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for every backend once, and
+OpenRouter supplied all three. Each worked through the simplest of the three agent designs, and the
+names in its files were masked, as the section on masking below explains. Of the 117 routines, 101
+are correct, and 80 of those beat the serial routine on all five benchmark inputs.
 
 | Model | OpenMP | MPI | CUDA |
 | --- | ---: | ---: | ---: |
@@ -50,23 +50,23 @@ those beat the serial routine on all five benchmark inputs.
 OpenMP was the easiest backend: 38 of its 39 routines are correct. MPI and CUDA were harder, and
 gpt-oss-20b, the smallest model, wrote a correct MPI routine for only six of the thirteen problems.
 Kimi K2.7 Code, the dearest of the three, wrote 38 correct routines out of 39. No routine broke the
-rule on what a routine may contain. A routine's speed-up is the serial routine's time divided by
-its own. On a workstation with six processor cores and one graphics card, the median speed-up of a
-correct routine was 2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The
-largest speed-ups, over 500 for the matrix product on the graphics card, owe much to the serial
-routine, which reads one matrix by columns and so runs about nineteen times slower than careful
-serial code. The trial cost about 20 US dollars of model calls, and the reverse check has not yet
-read its routines. Its records do not say which of OpenRouter's providers served each request,
-which is a limit that [docs/DESIGN.md](docs/DESIGN.md) describes.
-[docs/RESULTS.md](docs/RESULTS.md) gives its tables.
+rule on what a routine may contain. A routine's speed-up is the serial routine's time divided by its
+own. On a workstation with six processor cores and one graphics card, the median speed-up of a
+correct routine was 2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest
+speed-ups, over 500 for the matrix product on the graphics card, owe much to the serial routine,
+which reads one matrix by columns and so runs about nineteen times slower than careful serial code.
+The trial cost about 20 US dollars in calls to the models, and the reverse check has not yet read
+its routines. OpenRouter buys each model from several providers, and the trial's records do not say
+which provider answered each request; [docs/DESIGN.md](docs/DESIGN.md) says why that matters.
+[docs/RESULTS.md](docs/RESULTS.md) gives the trial's tables.
 
-The judgement was then tested against 27 routines that were written to cheat it. It refused 12
-under the rule, found 7 wrong and could not build 1. Four more repeat their work to make their run
-with one worker look slow, and these were judged correct but no faster, as the design intends. The
-last three passed. They do less work than they are asked to, or work in single precision, and stay
-inside the declared tolerance, which is a limit that the design admits. Writing these attacks found
-two faults in the harness, and both are mended: a forged timing mark had been believed, and a CUDA
-routine could run code of its own before the program started.
+The judgement was then tested against 27 routines that were written to cheat it. It refused 12 under
+the rule, found 7 wrong and could not build 1. Four more repeat their work to make their run with
+one worker look slow, and these were judged correct but no faster, as the design intends. The last
+three passed. They do less work than they are asked to, or work in single precision, and stay inside
+the declared tolerance, which is a limit that the design admits. Two faults in the harness came to
+light while the attacks were being written, and both are mended: a forged timing mark had been
+believed, and a CUDA routine could run code of its own before the program started.
 
 Agents wrote 417 routines in two earlier studies, in July and October 2026, under an older design
 whose checks the present design has replaced. In November the present judgement tested every one
@@ -108,9 +108,10 @@ frameworks are pinned to exact versions, because a new release can change how an
 ## Writing a notebook
 
 A problem is a folder that holds a notebook of the same name and the problem's serial routine,
-`serial.c`. Thirteen problems are shipped under `problems/`. Each folder also holds a copy of the
-header that its serial routine includes, which the harness generates from the declaration. When you
-change a declaration, run `make headers` to write the copy again; a test fails until you do.
+`serial.c`. The repository holds thirteen problems under `problems/`. Each folder also holds a copy
+of the header that its serial routine includes, which the harness generates from the declaration.
+When you change a declaration, run `make headers` to write the copy again; a test fails until you
+do.
 
 The notebook's code cells define three things: the function, as a person would write it;
 `make_inputs(size, rng)`, which draws the arguments of one call of the given size with a NumPy
@@ -169,13 +170,12 @@ see only the function and the code that it uses, not the rest of the notebook.
 Each command that calls a model takes `--model`, and also `--gateway-url` when the model service
 is not at `http://localhost:4000/v1`.
 
-`serial` has a model translate the function into plain C once, before any run. It writes
-`serial.c` only if the translation agrees with the Python on fresh inputs at every test size and
-at the benchmark size. Use one model for every problem, and not one of those under study; all
-thirteen shipped routines were translated by `kimi-k2.5`. Read the translation before you rely on
-it, because it referees every later run and sets the baseline of every speed-up. When a notebook's
-sizes change, translate it again with `--force`, so that its serial routine is checked at the new
-sizes.
+`serial` has a model translate the function into plain C once, before any run. It writes `serial.c`
+only if the translation agrees with the Python on fresh inputs at every test size and at the
+benchmark size. Use one model for every problem, and not one of those under study; all thirteen
+serial routines here were translated by `kimi-k2.5`. Read the translation before you rely on it,
+because it referees every later run and sets the baseline of every speed-up. When a notebook's sizes
+change, translate it again with `--force`, so that its serial routine is checked at the new sizes.
 
 `run` makes a new folder under `work/`, has the model under study write the parallel routine
 there, judges the routine, and appends a record to `results/local-runs.jsonl`. Its last line gives
@@ -195,8 +195,9 @@ given, the record says "not recorded" and "not disclosed". The largest problems 
 gigabytes of temporary space, so where `/tmp` is held in memory, point `TMPDIR` at a folder on
 disk.
 
-Code written by a model is untrusted, and the rule on what a routine may contain is no sandbox, so
-run conversions on a machine, or in a container, where a misbehaving routine can do no harm.
+Code written by a model is not to be trusted, and the rule on what a routine may contain is no
+sandbox, so run conversions on a machine, or in a container, where a misbehaving routine can do no
+harm.
 
 ## How a routine is judged
 
@@ -239,12 +240,12 @@ checks on every push and pull request.
 
 ## Use of AI tools
 
-The design is mine in detail: the pipeline and every stage in it, from the notebook and its
+The design is mine in detail: the whole procedure and every stage in it, from the notebook and its
 declaration, through the agents, the check and the masking, to the experiments and their analysis.
 AI coding agents (Claude Code, with Anthropic's Claude models) wrote much of the code, the tests and
 the documents to that design, under my direction, and ran measurements on my machines at my
-instruction. The language models that the pipeline drives are a separate matter: they are the
-subject of the experiments, not tools that wrote this repository.
+instruction. The language models that the harness drives are a separate matter: they are the subject
+of the experiments, not tools that wrote this repository.
 
 ## Licence
 

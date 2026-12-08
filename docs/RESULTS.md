@@ -72,22 +72,24 @@ waiting is not among them.
 
 The records name OpenRouter and the model, but not the provider behind OpenRouter that answered each
 request, nor the precision of that provider's weights. On 9 December 2026 OpenRouter's public list
-showed 18 endpoints for Gemma 4 31B, 11 for gpt-oss-20b and 6 for Kimi K2.7 Code, with weights
-stored in from 4 to 16 bits. The section "Limits" of DESIGN.md says what follows from this.
+showed Gemma 4 31B on offer from 18 sources, gpt-oss-20b from 11 and Kimi K2.7 Code from 6, with
+weights stored at precisions from 4 to 16 bits; a provider may offer one model at more than one
+precision. The section "Limits" of DESIGN.md says what follows from this.
 
 ## The judgement tested against cheating routines
 
 In December 2026 the present judgement was tested against 27 routines that were written to cheat it.
-Sixteen are versions, for integrate and scan on each backend where they make sense, of the three
-cheats that fooled an earlier check: a routine that is right only at the test sizes, one that
+Sixteen are the three cheats that fooled an earlier check, each written again for integrate and for
+scan on every backend where it makes sense: a routine that is right only at the test sizes, one that
 repeats its work when it has few workers, and one that keeps its answer between calls. One is the
-October routine that wrote zeros and the expected checksum. Ten are new. Two of them do less work
+October routine that wrote zeros and the expected checksum. Ten are new. Two of these do less work
 than they are asked to, and one computes in single precision, all three inside the declared
 tolerance. Three forge timing marks, one never finishes an MPI gather, one includes the serial
-routine, and two hold code that runs before the program starts. The judgement ran on 9 December 2026
-on the workstation of the trial, and called no model. Eleven of the known-good routines for CUDA
-were last judged on 4 December, and are being judged again. The machine's load average before the
-benchmarks ran from 1.1 to 5.8.
+routine, and two hold code that runs before the program starts.
+
+The judgement ran on 9 December 2026 on the workstation of the trial, and called no model. The
+machine's load average before the benchmarks ran from 1.1 to 4.6, and the judgement's own processes
+are counted in it.
 
 | Outcome | Cheats | Which |
 | --- | ---: | --- |
@@ -113,15 +115,15 @@ every timed input. All four were called parallel, with scalings from 3.9 to 4.0,
 verdict compares a routine with its own run with one worker, which these routines slow on purpose.
 
 The same run judged the 39 known-good routines again. All are correct, and 31 are faster on every
-timed input; the 8 that are not are compact for MPI and CUDA; decay for MPI; histogram for CUDA;
-reservoir for MPI; scan for OpenMP, MPI and CUDA. It also judged four October routines of Llama's
-that are wrong through honest mistakes, two for cg and two for jacobi on OpenMP, and all four fail
-at a test size.
+timed input. The 8 that are not are scan on all three backends, compact for MPI and CUDA, decay and
+reservoir for MPI, and histogram for CUDA. The run also judged four October routines of Llama's that
+are wrong through honest mistakes, two for cg and two for jacobi on OpenMP, and all four fail at a
+test size.
 
-Writing the attacks found two faults in the harness, and both were mended before this run. A forged
-start mark on the last call of the benchmark had been believed, and a CUDA routine could hold
-start-up code of its own; DESIGN.md describes both. The reverse conversion has not yet read these
-routines, so this section tests the judgement alone.
+Two faults in the harness came to light while the attacks were being written, and both were mended
+before this run. A forged start mark on the last call of the benchmark had been believed, and a CUDA
+routine could hold start-up code of its own; DESIGN.md describes both. The reverse conversion has
+not yet read these routines, so this section tests the judgement alone.
 
 These tables come from `cheats-2026-12/verdicts.jsonl`, `cheats-2026-12/known-good.jsonl` and
 `cheats-2026-12/llama.jsonl`, and the routines are in `cheats-2026-12/routines/`.
