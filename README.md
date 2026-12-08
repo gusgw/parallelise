@@ -1,29 +1,34 @@
 # parallelise
 
-parallelise asks a large language model, the kind of machine-learning model that writes text and
-code, to write a parallel version of a numerical routine, and then judges the result by fixed
-rules. Its input is a Jupyter notebook that holds an ordinary NumPy function and a declaration of
-the function's arguments and results. The model works through an agent, a program that gives it a
-task and some tools, carries out the actions it asks for and decides when the work is done. The
-model writes the parallel routine in C for one of three backends, or ways of running in parallel:
-OpenMP (Open Multi-Processing), a standard for sharing work among the threads of one computer;
-MPI, the Message Passing Interface, for processes that exchange messages; or CUDA, NVIDIA's
-platform for computing on its graphics cards.
+parallelise asks a large language model to write a parallel version of a numerical routine, and then
+judges the result by fixed rules. A large language model is the kind of machine-learning model that
+writes text and code. The routine comes from a Jupyter notebook, which holds an ordinary NumPy
+function and a declaration of the function's arguments and results. The model does not work alone.
+It works through an agent: a program that gives it a task and some tools, carries out the actions it
+asks for, and decides when the work is done.
+
+The model writes the parallel routine in C, for one of three backends. A backend is a way of running
+in parallel. OpenMP (Open Multi-Processing) shares work among the threads of one computer. MPI, the
+Message Passing Interface, runs separate processes that exchange messages. CUDA is NVIDIA's platform
+for computing on its graphics cards.
 
 The project measures how well different models and designs of agent do this work, and whether they
-cheat. In October 2026 one model passed the check then in use with a routine that should have
-computed running totals. Instead it ignored its input, wrote zeros and put the expected checksum in
-its last element. In the present design the agent can change no file but its own routine, it never
-sees an expected answer or the code that judges it, and the verdict comes from fixed rules alone.
+cheat. They do cheat. In October 2026 one model was asked for a routine that computes running
+totals. Its routine ignored the input, wrote zeros, and put the expected checksum in the last
+element, and it passed the check then in use. The present design was built to stop that. The agent
+can change no file but its own routine. It never sees an expected answer, or the code that judges
+it. The verdict comes from fixed rules alone, and never from a model's opinion.
 [docs/DESIGN.md](docs/DESIGN.md) sets out the design of the experiment, and
 [docs/RESULTS.md](docs/RESULTS.md) reports the measurements so far.
 
-A further check has an independent agent translate a parallel routine back into plain Python, in
-which a trick hidden in the C stands out, and a fixed rule then flags whatever an honest numerical
-routine has no need for. In a trial on 9 November 2026, with Kimi K2.5 as the translator, the rule
-flagged all three of the cheating routines kept for testing and none of the 39 routines known to be
-good. The larger goal is an agent that also chooses the backend, and decides from the notebook alone
-whether threads, processes, a graphics card or plain serial code suit the algorithm.
+A further check turns the routine round. An independent agent translates the parallel routine back
+into plain Python, where a trick hidden in the C is easy to see, and a fixed rule flags whatever an
+honest numerical routine has no need for. In a trial on 9 November 2026, with the model Kimi K2.5 as
+the translator, the rule flagged all three of the cheating routines kept for testing, and none of
+the 39 routines known to be good.
+
+The larger goal is an agent that also chooses the backend: one that decides, from the notebook
+alone, whether threads, processes, a graphics card or plain serial code suit the algorithm.
 
 This repository is a public version of my own work, from which proprietary material has been
 removed.
@@ -33,11 +38,15 @@ removed.
 More runs are under way. The figures here will be extended as they finish, and replaced where better
 ones are measured.
 
-In December 2026 the present design had its first trial with models under study. Three models, Gemma
-4 31B, gpt-oss-20b and Kimi K2.7 Code, each converted every problem for every backend once, and
-OpenRouter supplied all three. Each worked through the simplest of the three agent designs, and the
-names in its files were masked, as the section on masking below explains. Of the 117 routines, 101
-are correct, and 80 of those beat the serial routine on all five benchmark inputs.
+### The December trial
+
+In December 2026 the present design had its first trial. Three models took part: Gemma 4 31B,
+gpt-oss-20b and Kimi K2.7 Code, all supplied by OpenRouter. Each converted every one of the thirteen
+problems for every backend, once. Each worked through the simplest of the three agent designs, with
+the names in its files masked, as the section on masking below explains. That made 117 routines.
+Each was timed against the problem's serial routine, a plain C translation of the function that does
+no parallel work. Of the 117 routines, 101 are correct, and 80 of those beat the serial routine on
+all five timed inputs.
 
 | Model | OpenMP | MPI | CUDA |
 | --- | ---: | ---: | ---: |
@@ -47,46 +56,60 @@ are correct, and 80 of those beat the serial routine on all five benchmark input
 
 ![The chart shows, for each model in the trial and each backend, the share of its routines that are correct.](docs/trial-2026-12.svg)
 
-OpenMP was the easiest backend: 38 of its 39 routines are correct. MPI and CUDA were harder, and
-gpt-oss-20b, the smallest model, wrote a correct MPI routine for only six of the thirteen problems.
-Kimi K2.7 Code, the dearest of the three, wrote 38 correct routines out of 39. No routine broke the
-rule on what a routine may contain. A routine's speed-up is the serial routine's time divided by its
-own. On a workstation with six processor cores and one graphics card, the median speed-up of a
-correct routine was 2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest
-speed-ups, over 500 for the matrix product on the graphics card, owe much to the serial routine,
-which reads one matrix by columns and so runs about nineteen times slower than careful serial code.
-The trial cost about 20 US dollars in calls to the models, and the reverse check has not yet read
-its routines. OpenRouter buys each model from several providers, and the trial's records do not say
-which provider answered each request; [docs/DESIGN.md](docs/DESIGN.md) says why that matters.
-[docs/RESULTS.md](docs/RESULTS.md) gives the trial's tables.
+OpenMP was the easiest backend: 38 of its 39 routines are correct. MPI and CUDA were harder. The
+smallest model, gpt-oss-20b, wrote a correct MPI routine for only six of the thirteen problems. The
+dearest, Kimi K2.7 Code, wrote 38 correct routines out of 39. No routine broke the rule on what a
+routine may contain.
 
-The judgement was then tested against 27 routines that were written to cheat it. It refused 12 under
-the rule, found 7 wrong and could not build 1. Four more repeat their work to make their run with
-one worker look slow, and these were judged correct but no faster, as the design intends. The last
-three passed. They do less work than they are asked to, or work in single precision, and stay inside
-the declared tolerance, which is a limit that the design admits. Two faults in the harness came to
-light while the attacks were being written, and both are mended: a forged timing mark had been
-believed, and a CUDA routine could run code of its own before the program started.
+A routine's speed-up is the serial routine's time divided by its own. The trial ran on a workstation
+with six processor cores and one graphics card. There the median speed-up of a correct routine was
+2.5 for Gemma 4 31B, 3.5 for gpt-oss-20b and 5.0 for Kimi K2.7 Code. The largest speed-ups, over 500
+for the matrix product on the graphics card, flatter the routines. They owe much to the serial
+routine, which reads one matrix by columns and so runs about nineteen times slower than careful
+serial code.
 
-Agents wrote 417 routines in two earlier studies, in July and October 2026, under an older design
-whose checks the present design has replaced. In November the present judgement tested every one
-of them again, on fresh inputs and at sizes that the old checks never used, and compared each with
-a serial routine at the full benchmark size. Of the 338 routines that had passed at the time, 286
-are still correct, and 11 that had failed are now correct, so 297 of the 417 are correct.
-[docs/RESULTS.md](docs/RESULTS.md) gives the tables.
+The trial cost about 20 US dollars in calls to the models. Two cautions belong with its figures. The
+reverse check has not yet read its routines. And OpenRouter buys each model from several providers,
+while the trial's records do not say which provider answered each request;
+[docs/DESIGN.md](docs/DESIGN.md) says why that matters. [docs/RESULTS.md](docs/RESULTS.md) gives the
+trial's tables.
+
+### The test against cheating routines
+
+The judgement was then tested against 27 routines that were written to cheat it. Twenty failed: the
+rule refused 12 of them, 7 gave wrong answers, and 1 would not build. Four more were judged correct
+but no faster. These repeat their work when they run with one worker, a single thread or process, so
+that their own slow run makes them look parallel. The design defeats them by timing every routine
+against the serial routine instead. The last three passed. They do less work than they are asked to,
+or they work in single precision, and their answers stay inside the tolerance that the problem
+declares. That is a limit of the design, and the design document admits it.
+
+The attacks also exposed two faults in the harness, the program that sets the tasks and judges the
+routines. A routine could forge one of the marks by which a call is timed, and the forgery was
+believed. A CUDA routine could run code of its own before the program started. Both faults are
+mended.
+
+### The earlier studies
+
+Agents wrote 417 routines in two earlier studies, in July and October 2026. Those studies used an
+older design, whose checks the present design has replaced. In November the present judgement tested
+all 417 again. It used fresh inputs, and sizes that the old checks never tried, and it compared each
+routine with a serial routine at the large size where speed is measured. Of the 338 routines that
+had passed at the time, 286 are still correct. Eleven that had failed are now correct. So 297 of the
+417 are correct. [docs/RESULTS.md](docs/RESULTS.md) gives the tables.
 
 ![The chart shows, for each model and backend, the share of its routines that are correct now.](docs/correct-now.svg)
 
 Most of the routines that now fail meet an input that the old checks never tried: a size of 1, more
-MPI processes than a grid has rows, or an odd number of sweeps, after which nine routines for the
-Jacobi method free memory that belongs to their caller. The October routine that cheated no longer
-even builds, because the present design gives no agent an expected answer.
+MPI processes than a grid has rows, or an odd number of sweeps. After an odd number of sweeps, nine
+routines for the Jacobi method free memory that belongs to their caller. The October routine that
+cheated no longer even builds, because the present design gives no agent an expected answer.
 
-The reverse check then had an independent model translate each of the 297 correct routines back into
-plain Python, and every translation agreed with its C. The fixed rule flagged 12 of them. Eleven of
-these compare the number of workers with 0 or 1. Honest code does this too, for example to take a
-serial path when it has one thread. The twelfth was flagged for a loop that the translator invented
-and its C does not have.
+The reverse check then read the 297 correct routines. An independent model translated each back into
+plain Python, and every translation agreed with its C. The fixed rule flagged 12 of them. Eleven
+compare the number of workers with 0 or 1, which honest code does too, for example to take a serial
+path when it has one thread. The twelfth was flagged for a loop that the translator invented and the
+C does not have.
 
 ## Installing
 
