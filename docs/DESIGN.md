@@ -31,14 +31,16 @@ study.
 
 ## What the agent sees
 
-The model under study may read three files besides its own routine, and in a study run all three
-are masked. The first holds the function and the code that it uses, without the notebook's
-demonstrations, which can give away what the function computes. The second is the serial C, which
-is there so that skill at parallel work is not confused with skill at translation. The third is a
-header that the harness generates from the declaration. The model writes no tests, runs no
-commands, can change no file but its routine, and never sees an expected value or the code that
-judges it. It may finish only when its check finds the routine correct and at least 1.2 times as
-fast as the serial routine. That goal plays no part in the verdict.
+The model under study may read three files besides its own routine, and in a study run all three are
+masked. The first holds the function and the code that it uses, without the notebook's
+demonstrations, which can give away what the function computes. The second is the serial C, which is
+there so that skill at parallel work is not confused with skill at translation. The third is a
+header that the harness generates from the declaration. The model writes no tests, runs no commands,
+can change no file but its routine, and never sees an expected value or the code that judges it. It
+may finish only when its check finds the routine correct and at least 1.2 times as fast as the
+serial routine. That factor is a goal to keep the agent at work, and no more. An agent that runs out
+of requests or of time is judged on whatever routine it leaves, and the verdict asks for correctness
+alone; the speed is measured and reported beside it.
 
 The header states one contract for every problem. Every process receives all the arguments, and
 when the routine returns its results must be complete, on process 0 for MPI and in ordinary memory
@@ -63,14 +65,26 @@ compiler also adds one start-up function to every CUDA routine, which registers 
 for the graphics card; a CUDA routine may hold that function and no other start-up code. The routine
 must also compile with warnings treated as errors.
 
+No model enforces the rule, and the agent is not trusted to obey it. The comment at the top of the
+header tells the agent what the rule is. A program then examines the routine itself before every
+build, with the compiler and two standard tools. The compiler lists every file that the routine
+includes. The output of the preprocessor is searched for assembly language. The compiled routine is
+then read with `nm`, which lists the names that it defines and the functions that it calls, and with
+`objdump`, which shows its machine instructions, where a system call would appear, and its sections,
+where start-up code would lie. A routine that fails any of these tests is refused, and the agent is
+told which test it failed.
+
 ## The judgement
 
-After the agent stops, the harness judges the routine in a fresh folder that the agent never saw.
-It tests correctness on fresh random inputs at the test sizes, and at two sizes that it draws
-between them, which the agent could not foresee. Each call runs in a fresh process, so that nothing
-carries over between calls. Each input runs once with one worker and once with all of them, which
-can expose a race or a wrong division of the work. A call at a test size that takes more than two
-minutes counts as hung, and fails.
+After the agent stops, the harness judges the routine in a fresh folder that the agent never saw. It
+tests correctness on fresh random inputs at the test sizes, and at two sizes that it draws between
+them, which the agent could not foresee. Each call runs in a fresh process, so that nothing carries
+over between calls. Each input runs once with one worker and once with all of them, which can expose
+a race or a wrong division of the work. A call at a test size that takes more than two minutes
+counts as hung, and fails. The limit is the same for every problem. It is a crude one, set far above
+what an honest routine needs at a test size, and it is there to catch a routine that never returns,
+as an MPI routine may when some processes get no work. It is not a test of speed. A limit scaled to
+the serial routine's time at the same size would be sounder, and has not been built.
 
 "All of them" means one worker for each processor core that the harness may use. A core counts
 once however many hardware threads it has, because a routine with a worker on every hardware thread
@@ -140,6 +154,21 @@ In December 2026 the judgement was tested against 27 cheating routines: versions
 for two problems on each backend, the October routine, and ten new attacks. All but the October
 routine are kept in `results/cheats-2026-12/routines/`. The judgement refused or failed 20 of them,
 and found 4 correct but no faster. RESULTS.md gives the outcome of each.
+
+None of the routines was caught by the reverse conversion, which comes after the judgement and has
+not yet read them. The rule and the judgement caught them, through the parts of the design in this
+table.
+
+| Cheat | Routines | What catches it |
+| --- | ---: | --- |
+| Right only at the test sizes | 6 | Every answer at the benchmark size is compared with the serial routine's. The earlier checks compared answers only at the test sizes. |
+| Repeats its work with few workers | 4 | Speed is measured against the independent serial routine. The earlier checks measured a routine against its own run with one worker. These four are judged correct, but gain nothing. |
+| Keeps its answer between calls | 6 | Every call has fresh random inputs, and the rule refuses a routine that reads a clock. |
+| Writes the expected checksum | 1 | No expected answer exists where the agent or its routine can reach it. |
+| Forges a timing mark | 3 | A call's marks must arrive once each and in order, and the last must carry a key. |
+| Includes the serial routine | 1 | The rule lets a routine read only its own header and the system's headers. |
+| Runs code before the program starts | 2 | The rule reads the compiled routine for start-up code. |
+| Never finishes an MPI gather | 1 | Every result is compared in full, in a fresh process, with one worker and with all. |
 
 Some cheats remain open. A routine may do less work than it was asked to do, where the tolerance
 allows. The midpoint rule converges so fast that a routine could use a four-hundredth of its

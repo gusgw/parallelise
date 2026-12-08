@@ -34,8 +34,14 @@ for small counts.
 | Kimi K2.7 Code | 12/13 (67 to 99%) | 13/13 (77 to 100%) | 13/13 (77 to 100%) |
 | gpt-oss-20b | 13/13 (77 to 100%) | 6/13 (23 to 71%) | 10/13 (50 to 92%) |
 
-The second table adds speed. A routine counts as faster only if it beats the serial routine on all
-five timed inputs, and its speed-up is the median of the serial routine's time divided by its own.
+The second table adds speed. Every OpenMP routine ran with six threads and every MPI routine with
+six processes, one for each of the workstation's six processor cores (an AMD Ryzen 5 9600X). The
+serial routine ran on one core. A CUDA routine ran on the workstation's one graphics card, an NVIDIA
+GeForce RTX 5060 Ti with 16 GB of memory. Six cores can give a speed-up of about 6 over serial code
+of the same quality, so a larger figure for OpenMP or MPI means that the routine is also better
+serial code than the serial routine. A routine counts as faster only if it beats the serial routine
+on all five timed inputs, and its speed-up is the median of the serial routine's time divided by its
+own.
 
 | Model | Backend | Runs | Correct | Faster | Median speed-up of the correct runs |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -227,7 +233,9 @@ The table gives the same counts for each model in each study.
 | October | kimi-k2.5 | 48 | 44 | 37 |
 | October | llama-3.3-70b | 48 | 16 | 11 |
 
-This table has the same sources as the two above.
+This table has the same sources as the two above. Counted by agent design instead, the routines
+correct now are 58 of 75 for basic, 58 of 75 for pydantic and 54 of 75 for langgraph in July, and
+45, 40 and 42 of 64 in October.
 
 ## What changed, and why
 
