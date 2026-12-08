@@ -193,28 +193,28 @@ Every request to the model passes through one meter, which times each answer, co
 that all three designs are measured alike.
 
 Masking renames every name that the sources define, and uses the same new name in the Python, the C
-and the header. It also removes the comments and docstrings, but keeps the header's statement of
-the contract. Its purpose is to stop a model from recognising an algorithm by its name and
-recalling a solution. The agent's check builds the routine against the same masked header and calls
-the arguments and results by their masked names, so that neither a compiler's message nor the
-report of a wrong answer gives the old names away. Names that belong to Python, NumPy, the C
-library or the backend stay, so the masked routine for running totals still calls `np.cumsum`:
-masking makes recall harder but cannot prevent it.
+and the header. It also removes the comments and docstrings, but keeps the header's statement of the
+contract. Its purpose is to stop a model from recognising an algorithm by its name and recalling a
+solution. The agent's check builds the routine with the same masked header and calls the arguments
+and results by their masked names, so that neither a compiler's message nor the report of a wrong
+answer gives the old names away. Names that belong to Python, NumPy, the C library or the backend
+stay, so the masked routine for running totals still calls `np.cumsum`: masking makes recall harder
+but cannot prevent it.
 
 ## The problems
 
-The thirteen problems under `problems/` are a sum (`integrate`), a matrix product (`matmul`), a
-stencil (`jacobi`), forces between all pairs of bodies (`nbody`), conjugate gradients for a given
-number of steps (`cg`), a running total (`scan`), counts in bins that several workers may update at
-once (`histogram`), two recurrences whose parallel form, a running total under an unusual
-operation, must be worked out afresh (`decay` and `reservoir`), Monte Carlo sampling (`ising`),
-molecular dynamics compared through averages (`md`), a sparse solver that stops when it converges
-(`sparse_cg`), and a result whose length depends on the data (`compact`). The tolerance of a sum is
-typically about ten times the largest difference that was measured between the Python and an
-honest routine that adds in another order. Averages are compared within five times their
-statistical spread, and whole numbers are compared exactly. A known-good routine for each problem
-and backend is kept under `tests/fixtures/known_good/`, 39 in all. These routines test the harness:
-all pass, and none judges a run.
+The thirteen problems under `problems/` are a sum (`integrate`), a matrix product (`matmul`), an
+average over neighbours on a grid (`jacobi`), forces between all pairs of bodies (`nbody`),
+conjugate gradients for a given number of steps (`cg`), a running total (`scan`), counts in bins
+that several workers may update at once (`histogram`), two recurrences whose parallel form, a
+running total under an unusual operation, must be worked out afresh (`decay` and `reservoir`), Monte
+Carlo sampling (`ising`), molecular dynamics compared through averages (`md`), a sparse solver that
+stops when it converges (`sparse_cg`), and a result whose length depends on the data (`compact`).
+The tolerance of a sum is typically about ten times the largest difference that was measured between
+the Python and an honest routine that adds in another order. Averages are compared within five times
+their statistical spread, and whole numbers are compared exactly. A known-good routine for each
+problem and backend is kept under `tests/fixtures/known_good/`, 39 in all. These routines test the
+harness: all pass, and none judges a run.
 
 ## Limits
 

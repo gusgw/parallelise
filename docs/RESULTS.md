@@ -150,9 +150,9 @@ old tolerance alone, so that a routine which reads an expected value no longer b
 routines of scan gain a step that gathers the result to process 0, because the old contract let them
 leave each block of the result on its own process. The serial routines that referee this judgement
 were translated by `kimi-k2.5`, one of the models judged, but each had first agreed with the Python
-at every test size and at the benchmark size. Another program used several of the host's processors
-meanwhile (the load average reached 18), so only this judgement's verdicts of correctness are
-reported, not its speed-ups. This judgement used integrate's tolerance of that time, 1e-8. On 7
+at every test size and at the benchmark size. Another program used several of the machine's
+processors meanwhile (the load average reached 18), so only this judgement's verdicts of correctness
+are reported, not its speed-ups. This judgement used integrate's tolerance of that time, 1e-8. On 7
 November the tolerance was tightened to 1e-11, which is about twenty times the largest difference
 that honest orders of addition make at the benchmark size.
 
