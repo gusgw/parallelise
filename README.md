@@ -13,13 +13,13 @@ Message Passing Interface, runs separate processes that exchange messages. CUDA 
 for computing on its graphics cards.
 
 The project measures how well different models and designs of agent do this work, and whether they
-cheat. They do cheat. In October 2026 one model was asked for a routine that computes running
-totals. Its routine ignored the input, wrote zeros, and put the expected checksum in the last
-element, and it passed the check then in use. The present design was built to stop that. The agent
-can change no file but its own routine. It never sees an expected answer, or the code that judges
-it. The verdict comes from fixed rules alone, and never from a model's opinion.
-[docs/DESIGN.md](docs/DESIGN.md) sets out the design of the experiment, and
-[docs/RESULTS.md](docs/RESULTS.md) reports the measurements so far.
+cheat. Some do. In October 2026 one model was asked for a routine that computes running totals. Its
+routine ignored the input, wrote zeros, and put the expected checksum in the last element, and it
+passed the check then in use. The present design was built to stop that. The agent can change no
+file but its own routine. It never sees an expected answer, or the code that judges it. The verdict
+comes from fixed rules alone, and never from a model's opinion. [docs/DESIGN.md](docs/DESIGN.md)
+sets out the design of the experiment, and [docs/RESULTS.md](docs/RESULTS.md) reports the
+measurements so far.
 
 A further check turns the routine round. An independent agent translates the parallel routine back
 into plain Python, where a trick hidden in the C is easy to see, and a fixed rule flags whatever an
