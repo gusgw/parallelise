@@ -49,11 +49,12 @@ def toolset(nb: Path, decl: Declaration, folder: Path) -> Toolset:
                         finish)  # fmt: skip
 
 
-def note(nb: Path, model: str, sizes: list[int]) -> str:
+def note(nb: Path, model: str, sizes: list[int], providers: list[str] | None = None) -> str:
     """The comment at the head of an accepted serial routine, which says where it came from."""
-    return (f"/* The serial routine of {nb.name}, translated from its Python by the model {model} "
-            f"at temperature 0 and accepted on {datetime.now(UTC).date().isoformat()} at the "
-            f"sizes {sizes}. */\n")
+    served = f", as {' and '.join(providers)} served it," if providers else ""
+    return (f"/* The serial routine of {nb.name}, translated from its Python by the model {model}"
+            f"{served} at temperature 0 and accepted on {datetime.now(UTC).date().isoformat()} at "
+            f"the sizes {sizes}. */\n")
 
 
 def translate(nb: Path, settings: Settings, dest: Path,
@@ -79,8 +80,8 @@ def translate(nb: Path, settings: Settings, dest: Path,
         sizes = [*decl.test_sizes, decl.benchmark_size]
         verdict = judge.correct_at(nb, decl, written, "serial", sizes, timeout_s=3600)
         if verdict.correct:
-            dest.write_text(note(nb, settings.model, sizes) + written.read_text(encoding="utf-8"),
-                            encoding="utf-8")  # fmt: skip
+            dest.write_text(note(nb, settings.model, sizes, used["providers"])
+                            + written.read_text(encoding="utf-8"), encoding="utf-8")  # fmt: skip
         return verdict, used
     finally:
         shutil.rmtree(folder, ignore_errors=True)

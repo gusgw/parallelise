@@ -42,7 +42,8 @@ class FakeModelServer:
     statuses in ``statuses``, in turn, with a ``Retry-After`` header of ``retry_after`` when that
     is given; they are counted in ``refused`` and are not scripted steps. With ``fail_after``
     set, every chat request after that many answered ones gets HTTP 400, which no client tries
-    again and so stands in for a model service that fails in the middle of a run.
+    again and so stands in for a model service that fails in the middle of a run. With
+    ``provider`` set, every answer names that provider, as OpenRouter's answers do.
     """
 
     def __init__(
@@ -53,6 +54,7 @@ class FakeModelServer:
         statuses: list[int] | None = None,
         retry_after: str | None = None,
         fail_after: int | None = None,
+        provider: str | None = None,
     ) -> None:
         self.script = script
         self.requests: list[dict[str, Any]] = []
@@ -60,6 +62,7 @@ class FakeModelServer:
         self._statuses = list(statuses or [])
         self._retry_after = retry_after
         self._fail_after = fail_after
+        self._provider = provider
         self._lock = threading.Lock()
         outer = self
 
@@ -154,7 +157,7 @@ class FakeModelServer:
             finish = "tool_calls"
         else:
             message["content"] = step["text"]
-        return {
+        answer = {
             "id": f"chatcmpl-{index}",
             "object": "chat.completion",
             "created": 0,
@@ -166,3 +169,6 @@ class FakeModelServer:
                 "total_tokens": step["prompt_tokens"] + step["completion_tokens"],
             },
         }
+        if self._provider:
+            answer["provider"] = self._provider
+        return answer

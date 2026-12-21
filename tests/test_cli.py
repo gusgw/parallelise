@@ -51,7 +51,8 @@ class FakeAgent:
 
     def run(self, work_dir, task, settings, client, step_budget, toolset, system_prompt):
         FakeAgent.seen = {"settings": settings, "task": task, "prompt": system_prompt}
-        client.meter.calls += [Call(1.0, 100, 20), Call(3.0, 200, 40)]
+        provider = "DeepInfra" if self.behaviour == "pinned" else ""
+        client.meter.calls += [Call(1.0, 100, 20, provider), Call(3.0, 200, 40, provider)]
         if self.behaviour == "crash":
             raise RuntimeError("boom")
         name = Path(work_dir).joinpath("serial.c").read_text().split("double ")[1].split("(")[0]
@@ -116,6 +117,14 @@ def test_a_correct_run_is_recorded_with_the_meter_s_counts_and_exits_0(monkeypat
     assert calls["judged"] == (work / "midpoint.c", work / "serial.c", "openmp", "midpoint")
     assert capsys.readouterr().out.splitlines()[-1] == (
         "PASS: correct; faster than the serial routine (speed-up 3.20)")
+
+
+def test_a_pinned_run_records_its_pin_and_the_providers_that_answered(monkeypatch, tmp_path):
+    install_fakes(monkeypatch, tmp_path, behaviour="pinned")
+    assert run(tmp_path, "--provider", "deepinfra/fp8") == 0
+    (record,) = records(tmp_path)
+    assert FakeAgent.seen["settings"].provider == "deepinfra/fp8"
+    assert (record.provider_pin, record.providers) == ("deepinfra/fp8", ["DeepInfra"])
 
 
 def test_the_agent_is_told_nothing_that_names_an_expected_value(monkeypatch, tmp_path):

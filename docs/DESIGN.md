@@ -402,9 +402,14 @@ that may hold secrets. The rule limits what a routine contains, but does not pro
 reach outside itself.
 
 A model's name does not fix the model. The models of the December trial were reached through
-OpenRouter, which buys each model from several providers, and the providers store the weights at
-different precisions, from 4 to 16 bits. In December 2026 one model, asked for by one name, was
-supplied with its weights cut to four-bit integers. It behaved differently from the same model as
-another provider had supplied it a month before, and that run was discarded. A study must
-therefore pin each model to one provider, and record the provider and the precision of its weights
-with every run. The records of the December trial name neither.
+OpenRouter, which buys each model from several providers. The providers serve a model in different
+ways: some store its weights at a lower precision than its maker released, and they may differ in
+other settings that they do not publish. In December 2026 one model, asked for by one name, behaved
+differently from the same model as another provider had supplied it a month before. A month before,
+all 297 of its translations of correct routines had agreed with their C. This time only 45 of 81
+such translations could be compared with their C, and 2 of those disagreed; each translation also
+used about four times as many tokens. That run was discarded, and the cause is not known. A study
+must therefore pin each model to one provider, and record with every run the provider that answered.
+The records of the December trial name neither. Since 21 December 2026 the harness does both: the
+option `--provider` pins every request, through the gateway, to one provider, and every record names
+the providers that answered.

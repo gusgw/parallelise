@@ -204,8 +204,11 @@ see only the function and the code that it uses, not the rest of the notebook.
         --problem problems/integrate --backend openmp --model kimi-k2.5
     parallelise report --chart correct.svg
 
-Each command that calls a model takes `--model`, and also `--gateway-url` when the model service
-is not at `http://localhost:4000/v1`.
+Each command that calls a model takes `--model`, and also `--gateway-url` when the model service is
+not at `http://localhost:4000/v1`. Where the service is OpenRouter, reached through a gateway such
+as LiteLLM, `--provider` pins every request to one of the providers that OpenRouter buys the model
+from. It takes OpenRouter's tag for the provider, such as `deepinfra/fp8`, and no other provider may
+then answer.
 
 `serial` has a model translate the function into plain C once, before any run. It writes `serial.c`
 only if the translation agrees with the Python on fresh inputs at every test size and at the
@@ -226,11 +229,12 @@ something is flagged, it also prints the model's opinion of whether the translat
 notebook's function compute the same results; that opinion never enters a verdict.
 
 Every command lists its options with `--help`, and takes `--log-level` (WARNING by default), which
-sets how much it logs to standard error. Every new record names the model's provider and the
-numeric precision of its weights, as `--serving` and `--quantisation` give them; when they are not
-given, the record says "not recorded" and "not disclosed". The largest problems need a few
-gigabytes of temporary space, so where `/tmp` is held in memory, point `TMPDIR` at a folder on
-disk.
+sets how much it logs to standard error. Every new record names the providers that answered its
+requests, where the answers say, and the provider that `--provider` pinned it to. It also names the
+model's provider and the numeric precision of its weights as `--serving` and `--quantisation` give
+them; when they are not given, the record says "not recorded" and "not disclosed". The largest
+problems need a few gigabytes of temporary space, so where `/tmp` is held in memory, point `TMPDIR`
+at a folder on disk.
 
 Code written by a model is not to be trusted, and the rule on what a routine may contain is no
 sandbox, so run conversions on a machine, or in a container, where a misbehaving routine can do no

@@ -4,13 +4,17 @@ One ``Meter`` serves a whole run, so that every design's requests are timed and 
 same way: the meter's transport serves the synchronous clients, and the Pydantic AI design's
 module has one for its asynchronous client. Both pause for ``PAUSE_S`` seconds after each
 refusal of a busy service (HTTP 429) and ask again, until the pauses for one request would pass
-``Settings.throttle_wait_s``.
+``Settings.throttle_wait_s``. When ``Settings.provider`` names one of OpenRouter's providers, the
+meter adds to every chat request the setting that lets that provider alone answer, and it notes
+the provider that each answer names.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -26,6 +30,24 @@ log = logging.getLogger("parallelise.model")
 MAX_ATTEMPTS = 3
 #: The pause, in seconds, after each refusal of a busy model service (HTTP 429).
 PAUSE_S = 10.0
+#: The names of precision that OpenRouter puts in its tags for providers, such as deepinfra/fp8.
+_PRECISION = re.compile(r"u?int\d+|(mx|nv)?fp\d+|bf16")
+
+
+def provider_pin(tag: str) -> dict[str, Any] | None:
+    """OpenRouter's setting that lets the provider named by ``tag`` alone answer a request.
+
+    A tag is OpenRouter's name for a provider, followed after a slash by the precision of its
+    weights when OpenRouter gives one, such as ``deepinfra/fp8`` or ``moonshotai``. An empty
+    tag gives None, and requests are not pinned.
+    """
+    if not tag:
+        return None
+    name, *rest = tag.split("/")
+    pin: dict[str, Any] = {"only": [name], "allow_fallbacks": False}
+    if rest and _PRECISION.fullmatch(rest[0]):
+        pin["quantizations"] = [rest[0]]
+    return pin
 
 
 class Throttle:
@@ -47,44 +69,65 @@ class Throttle:
 
 @dataclass
 class Call:
-    """One accepted answer of the model: how long it took and the tokens it used."""
+    """One accepted answer of the model: how long it took, the tokens it used, and the provider
+    that the answer names, if it names one."""
 
     latency_s: float
     prompt_tokens: int
     completion_tokens: int
+    provider: str = ""
 
 
 class Meter:
     """Times and counts the model's answers, and waits out its refusals, for one run.
 
+    ``provider`` is OpenRouter's tag for the provider to which every request is pinned, or empty.
     ``sleep`` and ``async_sleep`` replace the waits, for tests.
     """
 
     def __init__(self, throttle_wait_s: float, sleep: Callable[[float], None] = time.sleep,
-                 async_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+                 async_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                 provider: str = "") -> None:  # fmt: skip
         self.throttle_wait_s, self.sleep, self.async_sleep = throttle_wait_s, sleep, async_sleep
+        self.pin = provider_pin(provider)
         self.calls: list[Call] = []
 
+    def pinned(self, request: Any, make: Callable[..., Any]) -> Any:
+        """Return a chat request with the provider's pin added to its body, made with ``make``.
+
+        Any other request, or any request when nothing is pinned, is returned as it is.
+        """
+        if self.pin is None or not request.url.path.endswith("chat/completions"):
+            return request
+        body = json.loads(request.content or b"{}")
+        body["provider"] = self.pin
+        headers = [(k, v) for k, v in request.headers.multi_items()
+                   if k.lower() != "content-length"]  # fmt: skip
+        return make(request.method, request.url, headers=headers,
+                    content=json.dumps(body).encode(), extensions=request.extensions)  # fmt: skip
+
     def record(self, request: Any, response: Any, elapsed: float) -> None:
-        """Count an accepted answer to a chat request."""
+        """Count an accepted answer to a chat request, and note the provider that it names."""
         if response.status_code >= 400 or not request.url.path.endswith("chat/completions"):
             return
         try:
-            usage = response.json().get("usage") or {}
+            answer = response.json()
+            usage, provider = answer.get("usage") or {}, str(answer.get("provider") or "")
         except (ValueError, AttributeError):
-            usage = {}
+            usage, provider = {}, ""
         self.calls.append(Call(elapsed, int(usage.get("prompt_tokens") or 0),
-                               int(usage.get("completion_tokens") or 0)))  # fmt: skip
+                               int(usage.get("completion_tokens") or 0), provider))  # fmt: skip
 
     def transport(self) -> httpx.BaseTransport:
         """A transport for an ``httpx.Client`` that reaches the model."""
         return _MeteredTransport(self, httpx.HTTPTransport())
 
     def summary(self) -> dict[str, Any]:
-        """The requests, tokens, mean latency and completion tokens per second so far.
+        """The requests, tokens, mean latency, completion tokens per second and providers so far.
 
         The rate divides the tokens generated by the time spent waiting for answers, so it
-        measures the endpoint and not the agent's own work between calls.
+        measures the endpoint and not the agent's own work between calls. The providers are those
+        that the answers name, each once.
         """
         waiting = sum(c.latency_s for c in self.calls)
         completion = sum(c.completion_tokens for c in self.calls)
@@ -94,6 +137,7 @@ class Meter:
             "completion_tokens": completion,
             "latency_mean_s": waiting / len(self.calls) if self.calls else 0.0,
             "tokens_per_second": completion / waiting if waiting > 0 else 0.0,
+            "providers": sorted({c.provider for c in self.calls if c.provider}),
         }
 
 
@@ -102,6 +146,8 @@ class _MeteredTransport(httpx.BaseTransport):
         self.meter, self.inner = meter, inner
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
+        request.read()
+        request = self.meter.pinned(request, httpx.Request)
         throttle = Throttle(self.meter.throttle_wait_s)
         while True:
             started = time.perf_counter()
@@ -130,7 +176,7 @@ class ModelClient:
     def __init__(self, settings: Settings, retry_delay_s: float = 2.0,
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self.settings, self.retry_delay_s, self.sleep = settings, retry_delay_s, sleep
-        self.meter = Meter(settings.throttle_wait_s, sleep)
+        self.meter = Meter(settings.throttle_wait_s, sleep, provider=settings.provider)
         headers = {"Authorization": f"Bearer {settings.api_key}"} if settings.api_key else {}
         try:
             self._http = httpx.Client(base_url=settings.gateway_url.rstrip("/") + "/",

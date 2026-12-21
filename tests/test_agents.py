@@ -89,6 +89,16 @@ def test_waiting_stops_once_the_allowance_is_spent_and_is_not_repeated(tmp_path,
     assert waits == [10.0, 10.0] and server.refused == 3
 
 
+@pytest.mark.parametrize("design", DESIGNS)
+def test_each_design_sends_the_pin_with_every_request(tmp_path, design):
+    result, used, server = run(design, tmp_path, [WRITE, READ, DONE],
+                               server={"provider": "DeepInfra"}, provider="deepinfra/fp8")
+    pin = {"only": ["deepinfra"], "allow_fallbacks": False, "quantizations": ["fp8"]}
+    assert result.finished and server.requests
+    assert all(body.get("provider") == pin for body in server.requests)
+    assert used["providers"] == ["DeepInfra"]
+
+
 def test_an_unknown_design_is_refused():
     with pytest.raises(ParalleliseError, match="not one of"):
         get_agent("magic")

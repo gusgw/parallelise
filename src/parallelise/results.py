@@ -42,6 +42,8 @@ class RunRecord:
     repeat: int = 1
     serving: str = "not recorded"  # who served the model, such as its provider
     quantisation: str = "not disclosed"  # the numeric precision of the model's weights
+    provider_pin: str = ""  # OpenRouter's tag for the one provider allowed to answer, if any
+    providers: list[str] = field(default_factory=list)  # the providers that the answers name
     temperature: float = 0.0
     step_budget: int = 0
     requests: int = 0

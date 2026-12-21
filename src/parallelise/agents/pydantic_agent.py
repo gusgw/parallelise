@@ -38,6 +38,8 @@ class MeteredTransport(httpx2.AsyncBaseTransport):
         self.meter, self.inner = meter, httpx2.AsyncHTTPTransport()
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        await request.aread()
+        request = self.meter.pinned(request, httpx2.Request)
         throttle = Throttle(self.meter.throttle_wait_s)
         while True:
             started = time.perf_counter()

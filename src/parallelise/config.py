@@ -27,6 +27,7 @@ class Settings:
 
     gateway_url: str = "http://localhost:4000/v1"
     model: str = "local"
+    provider: str = ""  # OpenRouter's tag for the only provider allowed to answer, if any
     temperature: float = 0.2
     api_key: str = ""
     request_timeout_s: float = 600.0

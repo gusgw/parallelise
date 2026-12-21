@@ -50,6 +50,7 @@ def _settings(args: argparse.Namespace) -> Settings:
     """The settings from the options that were given and from the environment variables."""
     return Settings.from_env({
         "gateway_url": getattr(args, "gateway_url", None), "model": getattr(args, "model", None),
+        "provider": getattr(args, "provider", None),
         "work_root": getattr(args, "work_root", None),
         "results_path": getattr(args, "results", None),
         "time_limit_s": getattr(args, "time_limit", None),
@@ -166,7 +167,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         correct=verdict.correct, failure_stage=verdict.stage, speedup=verdict.speedup,
         faster=verdict.faster, scaling=verdict.scaling, parallel=verdict.parallel,
         masked=bool(args.masked), repeat=args.repeat, serving=args.serving,
-        quantisation=args.quantisation, temperature=settings.temperature,
+        quantisation=args.quantisation, provider_pin=settings.provider,
+        temperature=settings.temperature,
         step_budget=args.step_budget, agent_time_s=round(agent_time, 2),
         cores=provenance.cores(), source_hash=provenance.source_hash(),
         serial_hash=hashlib.sha256(serial_c.read_bytes()).hexdigest()[:12],
@@ -259,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     endpoint = argparse.ArgumentParser(add_help=False, parents=[common])
     endpoint.add_argument("--gateway-url")
     endpoint.add_argument("--model")
+    endpoint.add_argument("--provider")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def command(name: str, parent: argparse.ArgumentParser,
